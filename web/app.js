@@ -1,7 +1,7 @@
 'use strict';
 
 /* 脚本构建标记：排查「按钮在、点了没反应」时先确认浏览器加载的是不是这一版 */
-window.__APP_BUILD__ = '2026-12-02.1';
+window.__APP_BUILD__ = '2026-12-02.2';
 
 /* 半新半旧的页面（新 app.js 配旧缓存 HTML，或反过来）会缺元素。
    以前第一处 $('#缺的').onclick = … 就抛 TypeError，整段脚本当场中断，
@@ -3439,12 +3439,12 @@ function renderHwChip(hw) {
   } else if (hw.mode === 'hardware') {
     el.className = 'chip ok hwchip';
     el.textContent = '解码：硬件 · ' + String(hw.backend || '').toUpperCase();
-  } else if (hw.capable) {
+  } else if (hw.override === 'off') {
     el.className = 'chip warn hwchip';
-    el.textContent = '解码：软件（设备可用·已回退）';
+    el.textContent = '解码：软件（已关闭硬件加速）';
   } else {
     el.className = 'chip ghost hwchip';
-    el.textContent = '解码：软件';
+    el.textContent = hw.override ? '解码：软件' : '解码：软件（默认）';
   }
   el.title = tip + '\n点击查看详情与切换模式';
 }
@@ -3458,10 +3458,12 @@ function hwRow(ok, nm, ms) {
 function renderHwBody(d) {
   const body = $('#hwBody');
   const rows = [];
-  rows.push(hwRow(d.mode === 'hardware', '当前模式',
+  const isDefault = !d.override || d.override === 'default';
+  rows.push(hwRow(d.mode === 'hardware' || isDefault, '当前模式',
     d.mode === 'hardware'
       ? ('硬件解码 · ' + (d.backend_label || d.backend || '') + '（' + (d.backend || '') + '）')
-      : '软件解码' + (d.degraded ? '（连续失败后自动降级）' : '')));
+      : '软件解码' + (d.degraded ? '（连续失败后自动降级）'
+                                 : (isDefault ? '（默认）' : ''))));
   rows.push(hwRow(d.capable, '设备能力',
     d.capable ? (d.backend_label || '硬件设备可用') : (d.reason || '未检测到可用硬件解码设备')));
   rows.push(hwRow(d.compiled && d.compiled.length > 0, '编译支持',
@@ -3482,9 +3484,10 @@ function renderHwBody(d) {
     ((d.decodes || {}).software || 0) + ' 次 · 自动回退 ' + (d.fallbacks || 0) + ' 次'));
   if (d.fallbacks) rows.push(hwRow(false, '最近回退', d.last_error || '无错误信息'));
 
-  const modes = [['auto', '自动启用'], ['smart', '智能（更快才用）'], ['off', '关闭']];
+  const modes = [['default', '默认（软件）'], ['auto', '自动启用'],
+                 ['smart', '智能（更快才用）'], ['off', '关闭']];
   (d.compiled || []).forEach((n) => modes.push([n, '强制 ' + n]));
-  const cur = d.override || 'auto';
+  const cur = d.override || 'default';
   const btns = modes.map(([m, label]) =>
     '<button class="btn sm ghost hwmode' + (m === cur ? ' cur' : '') +
     '" data-mode="' + esc(m) + '">' + esc(label) + '</button>').join('') +
@@ -3507,7 +3510,8 @@ function renderHwBody(d) {
           : await api('/api/hwaccel/mode', { mode: m });
         renderHwChip(r);
         renderHwBody(r);
-        toast(m === '__recheck' ? '硬件解码自检完成' : ('解码模式已切换：' + m));
+        toast(m === '__recheck' ? '硬件解码自检完成'
+          : ('解码模式已切换：' + (m === 'default' ? '默认（软件）' : m)));
       } catch (e) {
         toast('操作失败：' + e.message, true);
         b.textContent = old;

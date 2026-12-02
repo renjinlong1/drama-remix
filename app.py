@@ -227,11 +227,13 @@ def hwaccel_recheck(body: dict = Body(default={}), request: Request = None):
 
 @app.post("/api/hwaccel/mode")
 def hwaccel_mode(body: dict = Body(default={}), request: Request = None):
-    """切换模式：auto(能力可用即启用) / smart(仅实测更快才启用) / off / 具体后端名。"""
+    """切换模式：default(默认软件) / auto(能力可用即启用) / smart(仅实测更快才启用)
+    / off / 具体后端名。"""
     _local_only(request)
     body = body if isinstance(body, dict) else {}
-    mode = str(body.get("mode") or "auto").strip().lower()
-    if mode not in ("auto", "smart", "off") and mode not in hwaccel.compiled_methods():
+    mode = str(body.get("mode") if body.get("mode") is not None else "default").strip().lower()
+    if mode not in ("default", "", "auto", "smart", "off") \
+            and mode not in hwaccel.compiled_methods():
         raise HTTPException(400, f"不支持的解码模式：{mode}")
     return hwaccel.set_mode(mode)
 

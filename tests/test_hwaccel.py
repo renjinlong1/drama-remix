@@ -427,6 +427,33 @@ def test_iter_overflow() -> None:
 
 
 # ── Q 前端状态刷新（P1） ────────────────────────────────────────────
+def test_default_software() -> None:
+    """默认就是软件解码：不启用硬件、不跑硬件自检、界面有"默认（软件）"。"""
+    print("─ 默认软件解码")
+    old_env = hwaccel._ENV_MODE
+    hwaccel._ENV_MODE = ""
+    try:
+        ck("默认模式是 software", hwaccel.DEFAULT_MODE == "software", hwaccel.DEFAULT_MODE)
+        s = hwaccel.set_mode("default")
+        ck("默认模式不启用硬件", s["mode"] == "software" and hwaccel.prefix() == [],
+           (s["mode"], hwaccel.prefix()))
+        ck("默认模式原因写清楚", "默认" in s["reason"] and "软件" in s["reason"], s["reason"])
+        ck("默认模式不跑硬件自检", not s["attempts"], s["attempts"])
+        ck("批量扫描同样走软件", hwaccel.batch_profile()["hardware"] is False,
+           hwaccel.batch_profile())
+        s = hwaccel.set_mode("")
+        ck("空模式回到默认软件", s["mode"] == "software", s["mode"])
+        import app as APP
+        s = APP.hwaccel_mode({"mode": "default"})
+        ck("接口 mode=default 生效", s["mode"] == "software", s["mode"])
+        js = (ROOT / "web" / "app.js").read_text(encoding="utf-8")
+        ck("前端有默认（软件）入口", "默认（软件）" in js and "'default'" in js, "")
+        ck("前端默认徽标文案", "解码：软件（默认）" in js, "")
+    finally:
+        hwaccel._ENV_MODE = old_env
+        hwaccel.set_mode("auto")
+
+
 def test_frontend_refresh() -> None:
     js = (ROOT / "web" / "app.js").read_text(encoding="utf-8")
     ck("前端有自检轮询", "function pollHw" in js and "d.checking" in js)
@@ -439,7 +466,7 @@ def main() -> int:
     if not FIX.exists():
         print("缺少测试片源，请先跑 gen_fixtures.py")
         return 2
-    for fn in (test_detect, test_modes, test_failure, test_inject,
+    for fn in (test_default_software, test_detect, test_modes, test_failure, test_inject,
                test_run_fallback, test_vision_fallback, test_equiv, test_api,
                test_no_false_hw, test_lock_nonblocking, test_benchmark_rc,
                test_sample_guard, test_sample_repair, test_version,

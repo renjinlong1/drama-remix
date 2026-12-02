@@ -1,4 +1,4 @@
-"""硬件解码：自动识别 → 自动启用 → 失败自动回退软件解码。
+"""硬件解码：默认软件解码，可选自动 / 智能 / 指定后端。
 
 设计要点（踩过的坑都写在这里，改之前先看）：
 
@@ -37,6 +37,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 PROBE_SAMPLE = ROOT / "data" / "hwaccel_probe.mp4"
+
+# 默认解码方式：软件。
+# 本工具整条链路是 CPU 滤镜 + x264 编码，硬件解出的帧要回传系统内存，
+# 回传与设备初始化的开销大于解码收益（本机 RTX 3060 实测：3 分钟片单路慢 20%、
+# 4 路并发慢约 2.8 倍、8 集整剧 17.0s vs 8.8s）。默认走软件，需要的人可以在
+# 徽标里切 auto / smart / 指定后端，或设 DC_HWACCEL=auto。
+DEFAULT_MODE = "software"
 
 # 运行期连续失败多少次就整进程降级到软件解码（单次失败只回退这一条命令）
 FAIL_THRESHOLD = 3
@@ -361,7 +368,8 @@ def detect(force: bool = False, sample: str | None = None,
       - set_mode / recheck 传 force=True 并等待，保证拿到最终结果。
 
     模式（DC_HWACCEL 环境变量或 /api/hwaccel/mode）：
-      auto    默认。设备可用即自动启用硬件解码（严格按"支持时启用"），
+      software 默认。不启用硬件解码，全链路走 CPU；可用徽标或环境变量改。
+      auto    设备可用即自动启用硬件解码（严格按"支持时启用"），
               同时跑一次收益基准，把实测加速比与建议写进状态反馈。
       smart   设备可用且实测更快才启用；否则自动回退软件并说明原因。
       off     关闭硬件解码。
@@ -407,20 +415,21 @@ def detect(force: bool = False, sample: str | None = None,
 def _detect_impl() -> dict:
     """真正的耗时检测。调用方已持有 _DETECT_LOCK，但不持 _LOCK。"""
     with _LOCK:
-        override = _STATE.get("override") or _ENV_MODE or "auto"
+        override = _STATE.get("override") or _ENV_MODE or DEFAULT_MODE
 
     def snap(**kw) -> None:
         with _LOCK:
             _STATE.update(kw)
 
     compiled = compiled_methods()
-    smp = _ensure_sample()
     t_start = time.time()
-    snap(compiled=compiled, checked_at=int(time.time()), sample=smp,
+    snap(compiled=compiled, checked_at=int(time.time()), sample="",
          attempts=[], candidates=[], mode="software", backend=None,
          capable=False, benchmark={}, advisory="", degraded=False,
          failures=0, fallbacks=0, last_error="",
-         override=override if override != "auto" else "")
+         # 只把"默认软件"归一成空串；auto / smart / off / 后端名都原样保留，
+         # 否则检测一次就把用户的偏好冲掉（recheck 会莫名其妙回不去硬件）。
+         override="" if override in ("", DEFAULT_MODE) else override)
 
     ver = ""
     try:
@@ -433,9 +442,13 @@ def _detect_impl() -> dict:
         pass
     snap(ffmpeg_version=ver)
 
-    if override == "off":
-        snap(reason="已关闭硬件解码（DC_HWACCEL=off 或手动关闭），使用软件解码")
+    if override in ("off", DEFAULT_MODE):
+        # 默认软件 / 手动关闭：连自检样片都不用生成，启动零额外开销
+        snap(reason=("已关闭硬件解码，使用软件解码" if override == "off" else
+                     "默认使用软件解码（可在右上角徽标切到自动 / 智能 / 指定后端）"))
         return _done()
+    smp = _ensure_sample()
+    snap(sample=smp)
     if not smp:
         snap(reason=("指定的自检片源不可用（需要本机存在且能解码的视频文件），"
                      "自动使用软件解码" if _SAMPLE_OVERRIDE else
@@ -569,7 +582,8 @@ def batch_profile() -> dict:
         st = _STATE
         if not st["checked"] or st["mode"] != "hardware" or not st["backend"]:
             return {"hardware": False, "backend": "", "reason": "软件解码"}
-        if st.get("override"):
+        ov = st.get("override") or ""
+        if ov and ov not in ("auto", "smart", "off"):
             return {"hardware": True, "backend": st["backend"],
                     "reason": f"用户指定后端 {st['backend']}"}
         bm = st.get("benchmark") or {}
@@ -605,12 +619,14 @@ def report_failure(err: str) -> None:
 
 
 def set_mode(mode: str) -> dict:
-    """运行时切换：auto / smart / off / 具体后端名。返回切换后的状态。"""
+    """运行时切换：default(默认软件) / auto / smart / off / 具体后端名。"""
     global _ENV_MODE
-    m = str(mode or "auto").strip().lower()
+    m = str(mode or "default").strip().lower()
+    if m in ("default", ""):
+        m = ""                         # 空 override = 回到 DEFAULT_MODE（软件）
     with _LOCK:
         _ENV_MODE = ""                 # 手动设置覆盖启动时的环境变量
-        _STATE["override"] = "" if m == "auto" else m
+        _STATE["override"] = m
         _STATE["checked"] = False
         _STATE["degraded"] = False
         _STATE["failures"] = 0
