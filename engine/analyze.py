@@ -24,7 +24,7 @@ LEX = {
     "reveal": (3.6, [
         "集团", "董事", "董事长", "总裁", "继承人", "千金", "少爷", "夫人", "大小姐",
         "原来", "竟然", "居然", "其实", "身份", "亲子鉴定", "遗嘱", "股权", "收购",
-        "破产", "家产", "真实身份", "我的女儿", "我的儿子", "亲生", "养女", "替我",
+        "破产", "家产", "真实身份", "真相", "我的女儿", "我的儿子", "亲生", "养女", "替我",
         # 「当年被赶出家门的人回来了」这类身世揭晓，以前一个词都命不中
         "赶出家门", "逐出家门", "原来是你", "竟然是", "真面目", "真身",
     ]),
@@ -173,15 +173,27 @@ EN_SUSPENSE: list[tuple[str, float]] = [
     ("that's impossible", 2.8), ("the truth", 2.8), ("secret", 2.6),
     ("you don't know", 2.2), ("i need to tell you", 2.6), ("there's something", 2.2),
     ("to be continued", 3.4), ("next time", 2.6), ("next episode", 3.2),
-    ("wait", 1.8), ("what the hell", 2.2), ("oh my god", 2.0), ("no way", 2.4),
+    ("what the hell", 2.2), ("oh my god", 2.0), ("no way", 2.4),
     ("something's wrong", 2.6), ("we have a problem", 2.6), ("they're here", 2.6),
-    ("watch out", 2.4), ("run", 2.0), ("it's him", 2.8), ("it's her", 2.8),
+    ("watch out", 2.4), ("it's him", 2.8), ("it's her", 2.8),
     ("i know your secret", 3.2), ("you're pregnant", 3.2), ("i'm pregnant", 3.2),
 ]
 
 # 贴标签用的集合：中文 + 英文都要认，否则英剧的标签会全掉成"剧情节点"
 LEX_CONFLICT = set(LEX["conflict"][1]) | set(EN_LEX["conflict"][1])
 LEX_REVEAL = set(LEX["reveal"][1]) | set(EN_LEX["reveal"][1])
+
+# 这些词在特定题材里高频出现（狼人剧的 pack / alpha、豪门剧的集团 / 总裁），
+# 单独命中只是"题材背景"，不足以判定"身份 / 真相反转"。
+# 旧实现把它们和"原来是你 / 亲子鉴定"同权，实测 40 集狼人剧里 49% 的候选
+# 都被标成「身份反转」，把张力类挤得没位置。
+REVEAL_WEAK = {
+    "集团", "董事", "董事长", "总裁", "夫人", "大小姐", "少爷", "千金",
+    "家产", "股权", "收购", "破产", "公司", "股份",
+    "pack", "my pack", "the pack", "alpha", "luna", "beta", "omega",
+    "million", "billion", "ceo", "chairman", "king", "queen", "crown",
+    "throne", "empire", "contract marriage",
+}
 
 _EN_ORDER = [(cat, w, kw) for cat, (w, words) in EN_LEX.items() for kw in words]
 _EN_SUSPENSE = list(EN_SUSPENSE)          # (kw, wt)，保持定义顺序
@@ -292,6 +304,283 @@ def suspense_of(text: str) -> tuple[float, list[str]]:
     hits += [(kw, wt) for kw, wt in _EN_SUSPENSE if kw in found]
     q = text.count("？") + text.count("?")
     return round(sum(wt for _, wt in hits) + q * 1.1, 2), sorted({w for w, _ in hits})
+
+
+# ── 张力 / 情绪信号层 ────────────────────────────────────────────────
+# 旧实现把「没有画面运动 + 有点环境声」当成张力（stillness 规则），于是
+# 一段没有任何台词的空白画面也被判成「情感张力」，置信度还排到最前
+# （实测 100 集项目里 16 条 tension 有 15 条 text 为空）。
+# 这两个类型现在必须有**正向证据**：情绪浓度、情绪转向、对峙结构，缺一不可。
+#
+# 同时解决三类典型误判：
+#   否定  「我没打你」         → 冲突命中但被否定，不算台词冲突
+#   转述  「他说「滚出去」」    → 引用别人的话，不算当下冲突
+#   寒暄问「你吃了吗？」        → 有问号但没有任何上下文的悬念
+
+_CJK = re.compile(r"[\u4e00-\u9fff]")
+_NEG_PRE = re.compile(r"(?:不|没|没有|别|未|从未|并不|并没有|不是|不用|无需|甭)\s*$")
+_QUOTE_SPAN = re.compile(r"「[^」]*」|『[^』]*』|“[^”]*”|\"[^\"]{2,}\"|'[^']{2,}'")
+
+# 情绪词分两档：强情绪（求助/崩溃/爱与恨的直接表达）与弱情绪（心情/状态）
+EMO_STRONG = (
+    "求你", "求求", "拜托", "别走", "不要走", "放过我", "原谅我", "我错了",
+    "崩溃", "绝望", "我恨你", "我爱你", "心痛", "舍不得", "撕心", "眼泪",
+    "颤抖", "救命", "活不下去", "没有你我", "我求你", "抱抱我", "别丢下我",
+)
+EMO_WEAK = (
+    "恨", "爱", "怕", "难过", "委屈", "难受", "痛苦", "对不起", "为什么",
+    "不要", "别", "后悔", "心疼", "孤单", "一个人", "哭", "舍不得",
+)
+_EMO_CN = tuple(sorted(set(EMO_STRONG) | set(EMO_WEAK), key=len, reverse=True))
+_EMO_STRONG_SET = set(EMO_STRONG)
+_EN_EMO = re.compile(
+    r"(?<![a-z])(" + "|".join(re.escape(w) for w in sorted({
+        "i beg you", "i beg", "please don't", "don't go", "don't leave me",
+        "don't leave", "forgive me", "i'm sorry", "i am sorry", "i hate you",
+        "i love you", "i need you", "heartbroken", "save me", "help me",
+        "desperate", "hopeless", "can't live", "stay with me", "i can't",
+        "afraid", "scared", "cry", "crying", "tears", "hate", "love",
+        "regret", "sorry", "alone", "miss you", "hurt", "sad", "broken",
+    }, key=len, reverse=True)) + r")(?![a-z])", re.I)
+_EN_EMO_STRONG = {"i beg you", "i beg", "please don't", "don't go", "don't leave me",
+                  "don't leave", "forgive me", "i'm sorry", "i am sorry",
+                  "i hate you", "i love you", "i need you", "heartbroken",
+                  "save me", "help me", "desperate", "hopeless", "can't live",
+                  "stay with me", "i can't"}
+
+# 对峙：命令 / 质问句式。这些是「戏点」（摊牌、审问、逼供）的句式证据，
+# 和冲突词库（骂人）不重叠——一场高压对峙可以一句脏话都没有。
+_CONFRONT_RE = re.compile(
+    "你敢|你给我|你说什么|你说过|你说清楚|你说实话|你说不说|你说话|"
+    "告诉我|回答我|看着我|再说一遍|最后一次|凭什么|到底|"
+    "是不是|谁给你|轮不到你|别装|少来|说实话|把话说清楚|"
+    r"(?<![a-z])(how dare|tell me|look at me|answer me|who do you think|"
+    r"one last time|say that again|explain yourself|don't lie)(?![a-z])", re.I)
+
+# 情绪转向的显式标记：话锋一转 / 自相矛盾
+_TURN_MARK = re.compile(r"可是|但是|却|反而|然而|不过|突然|原来|竟然|"
+                        r"\.\.\.\s*不|……\s*不|不，|"
+                        r"(?<![a-z])(but|however|suddenly|instead|actually)(?![a-z])", re.I)
+
+# 命令式追问：这类带问号的话是在逼对方回答，属于对峙而不是普通提问
+_IMPERATIVE_Q = re.compile(
+    "看着我|告诉我|回答我|再说一遍|把话说清楚|别装|"
+    r"(?<![a-z])(look at me|tell me|answer me|say that again|explain yourself)(?![a-z])",
+    re.I)
+
+_MODE_RULES = (
+    ("plead", ("求你", "求求", "拜托", "放过我", "原谅我", "我错了", "别走",
+               "不要走", "i beg", "please", "forgive me", "i'm sorry",
+               "don't go", "don't leave")),
+    ("command", ("滚", "闭嘴", "给我", "不许", "不准", "跪下", "道歉", "站住",
+                 "shut up", "get out", "get lost", "kneel", "apolog", "stop it",
+                 "leave me", "back off")),
+    ("outburst", ("崩溃", "疯了", "绝望", "救命", "呜", "哭", "heartbroken",
+                  "hopeless", "desperate", "i can't", "enough")),
+)
+
+
+def _hit_flags(text: str, hits: list[str] | set[str]) -> dict[str, str]:
+    """每个命中词的上下文性质：ok / negated / quoted。
+
+    只看每个词的首次出现（足够覆盖短剧台词，且保持 O(词数)）。
+    否定与转述是最常见的两类误判来源，分类时必须分开算。
+    """
+    if not text or not hits:
+        return {}
+    spans = [(m.start(), m.end()) for m in _QUOTE_SPAN.finditer(text)]
+    out: dict[str, str] = {}
+    for w in hits:
+        i = text.find(w)
+        if i < 0:
+            out[w] = "ok"
+            continue
+        if _NEG_PRE.search(text[max(0, i - 3):i]):
+            out[w] = "negated"
+        elif any(s <= i and i + len(w) <= e for s, e in spans):
+            out[w] = "quoted"
+        else:
+            out[w] = "ok"
+    return out
+
+
+def _emotion_score(text: str) -> tuple[float, list[str]]:
+    """台词的情绪浓度 0~1：强情绪词 0.45、弱情绪词 0.15，感叹与省略补充。
+
+    与 `_intimacy_score` 一样做区间去重（「求你」不重复算「求」），
+    并按命中词的强弱给出可解释的 hit 列表。
+    """
+    if not text:
+        return 0.0, []
+    low = text.lower()
+    spans: list[tuple[int, int]] = []
+    hits: list[str] = []
+    score = 0.0
+
+    def mark(word: str) -> int:
+        n = 0
+        start = 0
+        while True:
+            i = low.find(word, start)
+            if i < 0:
+                break
+            end = i + len(word)
+            if not any(i < e and s < end for s, e in spans):
+                spans.append((i, end))
+                n += 1
+            start = end
+        return n
+
+    if _CJK.search(text):
+        for w in _EMO_CN:
+            n = mark(w)
+            if not n:
+                continue
+            hits.append(w)
+            score += (0.45 if w in _EMO_STRONG_SET else 0.15) * min(2, n)
+    for m in _EN_EMO.finditer(low):
+        w = m.group(1).lower()
+        if any(m.start() < e and s < m.end() for s, e in spans):
+            continue
+        spans.append((m.start(), m.end()))
+        hits.append(w)
+        score += 0.45 if w in _EN_EMO_STRONG else 0.15
+
+    emo_punct = min(0.2, 0.1 * len(_PUNCT.findall(text))) if ("！" in text or "!" in text) else 0.0
+    score += emo_punct
+    if text.rstrip().endswith(("…", "……", "——", "...")):
+        score += 0.1
+    return round(min(1.0, score), 3), hits[:6]
+
+
+_MODE_RULES_CN = tuple((n, tuple(w for w in ws if not w.isascii()))
+                       for n, ws in _MODE_RULES)
+_MODE_RULES_EN = tuple((n, tuple(w for w in ws if w.isascii()))
+                       for n, ws in _MODE_RULES)
+
+
+def _mode_of(text: str) -> str:
+    """一句话的表达方式：命令 / 恳求 / 爆发 / 疑问 / 陈述。"""
+    low = (text or "").lower()
+    for name, words in (_MODE_RULES_CN if _CJK.search(text) else _MODE_RULES_EN):
+        if any(w in low for w in words):
+            return name
+    if "？" in text or "?" in text:
+        return "question"
+    return "statement"
+
+
+def _emotion_turn(text: str, prev: str = "",
+                  mode: str | None = None) -> tuple[float, list[str]]:
+    """情绪转向强度 0~1：从命令/爆发转成恳求或陈述，或句内话锋一转。
+
+    短剧的"情绪转折点"往往就是这一下：前一秒还在骂，下一秒跪下来求；
+    或者一句话里先推开再拉住（「你走吧。……不，你别走」）。
+    只看词表会漏掉它，所以这里比较前后**表达方式**的变化。
+    """
+    if not text:
+        return 0.0, []
+    sig: list[str] = []
+    turn = 0.0
+    b = mode or _mode_of(text)
+    a = _mode_of(prev) if prev else ""
+    hard = {"command", "outburst"}
+    # 只有"强硬 ↔ 示弱"才算反转；陈述句转命令是升级，不是转折
+    if prev:
+        if (a in hard and b == "plead") or (a == "plead" and b in hard):
+            turn = 0.85
+            sig.append("语气反转")
+        elif a != b and a in hard | {"plead"} and b in hard | {"plead"}:
+            turn = 0.5
+            sig.append("语气变化")
+    if _TURN_MARK.search(text):
+        turn = max(turn, 0.6)
+        sig.append("话锋一转")
+    # 句内同时出现"推开"和"拉住"：最典型的情感张力写法
+    if b == "plead" and re.search(r"滚|出去|走开|别来|你走吧|离开我", text):
+        turn = max(turn, 0.7)
+        sig.append("口是心非")
+    return round(turn, 3), sig
+
+
+def _confront_score(text: str, win: list[dict], eff_conflict: int) -> tuple[float, list[str]]:
+    """对峙结构 0~1：第二人称密度 + 命令/质问句式 + 来回追问。
+
+    这是"戏点张力"的主证据——摊牌、审问、逼供靠的是来回来回的压迫感，
+    而不是骂词数量。冲突词只在没有句式证据时补充。
+    """
+    if not text:
+        return 0.0, []
+    low = text.lower()
+    sig: list[str] = []
+    you = text.count("你") + text.count("您")
+    you += len(re.findall(r"(?<![a-z])(you|your)(?![a-z])", low))
+    score = min(0.36, you * 0.12) if you else 0.0
+    if you >= 2:
+        sig.append("对话指向明确")
+    pat = _CONFRONT_RE.findall(text)
+    if pat:
+        score += 0.38
+        sig.append("质问/命令")
+    if eff_conflict:
+        score += 0.35
+        sig.append("冲突台词")
+    q = text.count("？") + text.count("?")
+    if q:
+        score += min(0.24, q * 0.12)
+        sig.append("追问")
+    if len(win) >= 2 and q and (sum(float(b.get("dur", 0)) for b in win) / len(win)) <= 7.0:
+        score += 0.15
+        sig.append("多回合交锋")
+    return round(min(1.0, score), 3), sig
+
+
+_LOVE = re.compile(r"爱|(?<![a-z])love(?![a-z])", re.I)
+_HATE = re.compile(r"恨|(?<![a-z])hate(?![a-z])", re.I)
+
+_WH_WORD = re.compile(r"谁|什么|为什么|怎么|哪|多少|是不是|到底|"
+                      r"(?<![a-z])(who|what|why|how|where|which)(?![a-z])", re.I)
+_YESNO = re.compile(r"(吗|吧|么|对不对|好不好|是不是)\s*[？?]\s*$|(?<![a-z])(right|okay)\s*\?$", re.I)
+
+
+def _suspense_ctx(susp: float, text: str, *, conflict: bool, reveal: bool,
+                  emo: float, confront: float = 0.0) -> tuple[float, list[str]]:
+    """有上下文的悬念 0~1：把"随便一句问话"和"真正留扣"分开。
+
+    裸问号是最廉价的悬念信号——「你吃了吗？」也带问号。真正让人想看下一句的是
+    **特指问**（是谁 / 为什么 / 到底）以及"问的东西正牵着冲突或身份"。
+    所以这里做三件事：归一、按问句类型降权、用上下文加成。
+
+    confront 高时再降一档："我给你最后一次机会，孩子到底是谁的？"是在逼问，
+    不是留扣——逼问的张力属于戏点，不属于悬念。
+    """
+    if susp <= 0 or not text:
+        return 0.0, []
+    s = min(1.0, susp / 4.0)
+    sig: list[str] = []
+    q = text.count("？") + text.count("?")
+    # 没有问句、悬念词也不强（<2.5）时多半只是叙述里带了"不知道""秘密"，
+    # 不是留扣——降一档，避免每三句就有一条"悬念"。
+    if not q and susp < 2.5:
+        s *= 0.6
+    if q:
+        if _WH_WORD.search(text):
+            sig.append("特指追问")
+        elif _YESNO.search(text.rstrip()):
+            s *= 0.7
+            sig.append("是非问")
+    if conflict or reveal or emo >= 0.3 or susp >= 2.5:
+        s = min(1.0, s + 0.15)
+        sig.append("牵动冲突" if (conflict or reveal) else "信息缺口明显")
+    else:
+        s *= 0.65
+    if confront >= 0.5:
+        s *= 0.55
+        sig.append("逼问非留扣")
+    if text.rstrip().endswith(("…", "……", "——", "...")):
+        s = min(1.0, s + 0.05)
+    return round(s, 3), sig
+
 
 
 def attach_acts(beats: list[dict], acts: list[dict] | None,
@@ -424,10 +713,11 @@ def _mk_beat(ep: dict, group: list[dict], lead: float, tail: float) -> dict:
 
 def _hook_kind(win: list[dict], text: str, susp: float,
                act_n: float | None = None) -> str:
-    """给候选贴一个"为什么它算高光"的标签，方便一眼挑选。
+    """[已停用] 旧版按"冲击强度 + 冲突词"给的五类标签。
 
-    act_n 是按本剧分布归一后的冲击强度（1.0 ≈ 本剧常态），
-    直接用原始分数会因为不同剧的音量/运镜基准不同而整部剧都变成"动作冲突"。
+    新的分类走 `classify_candidate`（八类 + 强度 + 证据），`kind` 字段改成
+    由 `TYPE_KIND_ALIAS` 从主类型映射，两套标签不会再互相矛盾。
+    保留这个函数只是为了让外部脚本还能 import，不参与任何判定。
     """
     if act_n is None:
         act_n = max((b.get("act", 0.0) for b in win), default=0.0) / 1.6
@@ -607,6 +897,58 @@ TYPE_BOOST = {"energy": 0.10, "performance": 0.08, "tension": 0.08,
               "action": 0.04, "suspense": 0.03, "reveal": 0.02,
               "intimacy": 0.06, "dialog": 0.0}
 
+# 每类的入池门槛（0~1，口径见 classify_candidate 的 strength 表）。
+# 张力类门槛偏高是刻意的：它们必须有正向证据，宁缺毋滥。
+TYPE_THRESH = {"energy": 0.55, "action": 0.42, "dialog": 0.35, "reveal": 0.34,
+               "intimacy": 0.50, "suspense": 0.34, "tension": 0.45,
+               "performance": 0.40}
+
+# 识别口径版本号：改了词库 / 阈值 / 权重就往上加一位，
+# 存进 hook_meta，排查"同一条候选为什么和上次不一样"时能对上版本。
+HOOK_SCORER = "tension-v2"
+
+
+_IDENT_PRE = re.compile(
+    r"(才是|就是|原来是|其实是|竟然是|居然是|变成|成为|"
+    r"(?<![a-z])(i am|you are|he is|she is|is|are|was|were)\s+(the\s+)?)\s*$", re.I)
+
+
+def _weak_strong(text: str, word: str) -> bool:
+    """题材背景词出现在"他才是少爷 / I am the Alpha"这种判断句里时，就是真揭晓。
+
+    单独一个"少爷""Alpha"只是称呼或身份标签；被"才是 / 就是 / I am the"领着
+    才是"揭穿身份"的那一刻。这一条决定了狼人 / 豪门剧里反转能不能被认出来。
+    """
+    i = text.find(word)
+    if i < 0:
+        return False
+    return bool(_IDENT_PRE.search(text[max(0, i - 10):i]))
+
+
+def _why_note(primary: str, s: float, *, emo: float, turn: float, confront: float,
+              susp: float, conflict: bool, motion: float, intensity: float,
+              generic: bool) -> str:
+    """一句话说清"为什么是这一类"，写进 rank_reason 给用户看。"""
+    if generic:
+        return "无有效张力信号"
+    if primary == "tension":
+        return "情绪转向" if turn >= 0.3 else "情绪浓度高"
+    if primary == "performance":
+        return "对峙结构" if confront >= 0.5 else "压迫感对话"
+    if primary == "dialog":
+        return "冲突台词密集" if s >= 0.75 else "冲突台词"
+    if primary == "reveal":
+        return "身份/真相揭晓"
+    if primary == "suspense":
+        return "留下未答问题" if susp >= 0.5 else "信息缺口"
+    if primary == "intimacy":
+        return "亲密接触"
+    if primary == "energy":
+        return "运动与声音同时在线"
+    if primary == "action":
+        return "画面动作"
+    return "剧情节点"
+
 # 前 15 集是短剧留人的关键区。候选池在这里刻意加密：
 # 排序小幅加权 + 每集多放一条 + 前段最多占七成，既不挤干净后段，
 # 又能让前段每一两集就有一个能用的开头。
@@ -632,77 +974,167 @@ def classify_candidate(c: dict, *, conflict_words: set, reveal_words: set,
                        ep_count: int) -> dict:
     """给一条候选补齐类型、证据、质量与排序字段（原地修改并返回）。
 
-    **代理判定声明**：这里只用现有低层信号（台词命中、画面/声音冲击强度、
-    时长、位置）区分「强运动+强声音」「静+长」「静+有声音」这类可观测形态，
-    不是语义级的内容识别。判定表集中在 rules 里；以后信号层升级到景别、
-    人物距离、表情等，只需替换 _signals 计算与 rules，下面的字段契约不变。
+    **代理判定声明**：只用现有低层信号（台词命中、画面/声音冲击、情绪词、
+    表达方式转变、句式结构、位置）判断，不是语义级内容识别。判定表集中在
+    本函数与 `TYPE_THRESH`；以后信号层升级，字段契约不变。
+
+    两条硬规则（都是实测踩出来的）：
+    1. 「情感张力 / 戏点张力」必须有正向证据（情绪、转向、对峙），
+       不能只看"安静"——否则没有台词的空白段会被判成张力，置信度还最高。
+    2. 否定与转述不计入冲突：「我没打你」「他说『滚出去』」都不是当下冲突。
     """
-    hits = set(c.get("hits") or [])
+    hits_all = list(dict.fromkeys(c.get("hits") or []))
     text = c.get("text") or ""
+    # 信号只看开场这句（_focus）；text 是整窗文本，只用于展示与证据引用
+    ftxt = c.pop("_focus", "") or text
     dur = max(0.3, float(c.get("dur", 0.0)))
     ep = int(c.get("ep", 1))
     v = float(c.pop("_v", 0.0))
     a = float(c.pop("_a", 0.0))
     # 没有归一值时按 1.6 的常态基准折算，别让不同剧的音量基准把强度顶满
     burst = float(c.pop("_burst", float(c.get("act", 0.0)) / 1.6))
-    has_dialog = bool(text.strip() or c.get("beats"))
+    has_dialog = bool(text.strip())
 
-    dialog = _clamp01(len(hits & conflict_words) / 2.0 + min(1.0, len(text) / 40.0) * 0.25)
-    reveal = _clamp01(len(hits & reveal_words) / 1.5)
+    flags = c.get("_flags") or _hit_flags(ftxt, hits_all)
+    hits = {h for h, f in flags.items() if f == "ok"}
+    neg_hits = sorted(h for h, f in flags.items() if f == "negated")
+    quo_hits = sorted(h for h, f in flags.items() if f == "quoted")
+
+    conflict_hits = hits & conflict_words
+    # 只认真实冲突；"话说得长"只给一点点信息量加成，不再当成冲突强度
+    dialog = _clamp01(len(conflict_hits) / 2.0 + (0.10 if len(text) >= 12 else 0.0))
+    # 身份反转分两档：具体揭晓（原来是你 / 亲子鉴定 / turns out）算满，
+    # 题材背景词（集团 / pack / alpha）只按四分之一计——单独出现不足以判反转。
+    reveal_hits = hits & reveal_words
+    reveal_strong = {h for h in reveal_hits
+                     if h not in REVEAL_WEAK or _weak_strong(ftxt, h)}
+    reveal_weak = reveal_hits - reveal_strong
+    reveal = _clamp01((len(reveal_strong) + 0.25 * len(reveal_weak)) / 1.5)
     intim = _clamp01(float(c.get("intim", 0.0)))
-    susp_s = _clamp01(float(c.get("susp", 0.0)) / 3.0)
+    emo = _clamp01(float(c.get("_emo", 0.0)))
+    turn = _clamp01(float(c.get("_turn", 0.0)))
+    confront = _clamp01(float(c.get("_confront", 0.0)))
+    susp_ctx = _clamp01(float(c.get("_susp_ctx", 0.0)))
     motion = _clamp01(v / 1.4 if v else burst / 2.5)
     audio = _clamp01(a / 1.4 if a else 0.0)
     intensity = _clamp01(burst / 2.5)
-    stillness = _clamp01(1.0 - motion - 0.25 * audio + (0.2 if dur >= 6.0 else 0.0))
+    # stillness 只作为「没有画面动作」的辅助证据，不再单独成类
+    stillness = _clamp01(1.0 - motion - 0.25 * audio)
     position = _clamp01(1.0 - (ep - 1) / max(1, ep_count))
-    signals = {
-        "dialog": dialog, "reveal": reveal, "suspense": susp_s, "intimacy": intim,
-        "motion": motion, "audio": audio, "intensity": intensity,
-        "stillness": stillness, "position": position,
+
+    # ── 八类强度（0~1，统一口径，供排序与解释共用） ──
+    tension = 0.0
+    if has_dialog and emo >= 0.45 and (turn >= 0.3 or emo >= 0.65):
+        tension = _clamp01(0.62 * emo + 0.38 * turn)
+    performance = 0.0
+    qn = c.get("_qn")
+    if qn is None:
+        qn = ftxt.count("？") + ftxt.count("?")
+    conf_pat = c.get("_confpat")
+    if conf_pat is None:
+        conf_pat = bool(_CONFRONT_RE.search(ftxt))
+    imp_q = c.get("_impq")
+    if imp_q is None:
+        imp_q = bool(_IMPERATIVE_Q.search(ftxt))
+    you_n = c.get("_youn")
+    if you_n is None:
+        you_n = (ftxt.count("你") + ftxt.count("您")
+                 + len(re.findall(r"(?<![a-z])(you|your)(?![a-z])", ftxt.lower())))
+    # 对峙要有"一场戏"的样子：质问句式 / 命令式追问，且要么带追问、
+    # 要么对话指向明确（对着具体的人来回说）。只有一句"你给我跪下"是台词冲突。
+    perf_gate = (conf_pat or imp_q) and (qn >= 1 or you_n >= 2 or not conflict_hits)
+    # 哀求 / 崩溃的高情绪段落不算"对峙"——跪下来求人不是压迫，
+    # 这类要留给情感张力，否则强度相同时会被对峙结构抢走主标签。
+    # 纯骂战（两个以上冲突词、没有任何质问句式）也不算，那是台词冲突。
+    if (has_dialog and confront >= 0.40 and perf_gate
+            and not (emo >= 0.7 and (c.get("_mode") or _mode_of(ftxt)) == "plead")
+            and not (len(conflict_hits) >= 2 and not conf_pat)):
+        performance = _clamp01(confront + 0.15 * emo)
+    strength = {
+        "energy": _clamp01((motion + intensity + audio) / 3.0),
+        "action": _clamp01(max(motion, intensity)),
+        "dialog": dialog,
+        "reveal": reveal,
+        "intimacy": intim,
+        "suspense": susp_ctx,
+        "tension": tension,
+        "performance": performance,
+    }
+    gate = {
+        "energy": motion >= 0.55 and intensity >= 0.50 and audio >= 0.25,
+        "action": motion >= 0.42 or intensity >= 0.62,
+        "dialog": True, "reveal": True, "intimacy": True,
+        "suspense": True, "tension": True, "performance": True,
     }
 
-    # 顺序判断代替 lambda 列表：1255 个候选 × 8 条 lambda 的创建与调用
-    # 是实打实的开销，判断顺序与原 rules 表完全一致
-    types: list[str] = []
-    if motion >= 0.55 and intensity >= 0.5 and audio >= 0.25:
-        types.append("energy")
-    if motion >= 0.42 or intensity >= 0.62:
-        types.append("action")
-    if dialog >= 0.35:
-        types.append("dialog")
-    if reveal >= 0.34:
-        types.append("reveal")
-    # 亲密戏排在冲突/反转之后：一句"你凭什么亲我"该算台词冲突而不是亲密接触
-    if intim >= 0.50:
-        types.append("intimacy")
-    if susp_s >= 0.34:
-        types.append("suspense")
-    if stillness >= 0.50 and audio >= 0.28 and dialog <= 0.30:
-        types.append("tension")
-    if stillness >= 0.62 and dialog <= 0.45:
-        types.append("performance")
-    if not types:
-        types = ["dialog" if has_dialog else "performance"]
-    primary = types[0]
-    primary_signal = {
-        "energy": (motion + intensity + audio) / 3.0,
-        "action": max(motion, intensity),
-        "dialog": dialog, "reveal": reveal, "suspense": susp_s,
-        "intimacy": intim,
-        "tension": (stillness + audio) / 2.0,
-        "performance": stillness * (1.0 - dialog),
-    }.get(primary, 0.3)
-    confidence = _clamp01(0.25 + 0.65 * primary_signal
-                          + (0.10 if len(types) > 1 else 0.0))
+    types = [t for t in TYPE_ORDER
+             if gate[t] and strength[t] >= TYPE_THRESH[t]]
+    if types:
+        # 主类型按「本类强度」取最大，而不是按固定顺序取第一个：
+        # 一句既有冲突又有身份的台词，强度高的那个才该是主标签；
+        # 同强度时按 TYPE_ORDER 稳定 tie-break（保证可复现）。
+        primary = max(types, key=lambda t: (strength[t], -TYPE_ORDER.index(t)))
+        types.sort(key=lambda t: (-strength[t], TYPE_ORDER.index(t)))
+        generic = False
+    else:
+        primary = "dialog" if has_dialog else "performance"
+        types = [primary]
+        generic = True
+
+    # 没有任何正向证据（既没冲突/身份/情绪/对峙/悬念，也没有画面声音冲击）
+    # 的段落是"过场"，置信度必须低——旧版把这类判成张力并给 0.8+ 置信度。
+    if (not conflict_hits and reveal < 0.1 and emo < 0.2 and confront < 0.2
+            and susp_ctx < 0.2 and motion < 0.3 and intensity < 0.3):
+        generic = True
+
+    multi = len(types) > 1
+    confidence = (0.30 + 0.55 * strength[primary]
+                  + (0.08 if multi else 0.0)
+                  - (0.15 if generic else 0.0)
+                  - (0.05 if (has_dialog and len(text.strip()) < 5) else 0.0))
+    confidence = round(min(0.95, max(0.05, confidence)), 3)
+
+    signals = {
+        "dialog": dialog, "reveal": reveal, "suspense": susp_ctx, "intimacy": intim,
+        "motion": motion, "audio": audio, "intensity": intensity,
+        "stillness": stillness, "position": position,
+        # 新增四维：张力的正向证据，面板上逐条可核对
+        "emotion": emo, "turn": turn, "confront": confront, "suspctx": susp_ctx,
+    }
 
     evidence: list[dict] = []
-    if hits:
+    if conflict_hits:
         evidence.append({"kind": "dialog", "strength": dialog,
-                         "note": "命中台词：" + " / ".join(sorted(hits)[:3])})
+                         "note": "冲突台词：" + " / ".join(sorted(conflict_hits)[:3])})
+    if reveal_hits:
+        strong_words = sorted(reveal_strong)
+        evidence.append({"kind": "dialog", "strength": reveal,
+                         "note": "身份/真相线索："
+                                 + " / ".join((strong_words or sorted(reveal_hits))[:3])
+                                 + ("（题材背景词已降权）"
+                                    if reveal_weak and not strong_words else "")})
+    if neg_hits:
+        evidence.append({"kind": "context", "strength": 0.0,
+                         "note": "否定的冲突词（不计分）：" + " / ".join(neg_hits[:3])})
+    if quo_hits:
+        evidence.append({"kind": "context", "strength": 0.0,
+                         "note": "转述台词（不计分）：" + " / ".join(quo_hits[:3])})
+    if emo:
+        evidence.append({"kind": "emotion", "strength": emo,
+                         "note": "情绪浓度：" + (" / ".join(c.get("_emo_sig") or []) or "情绪表达")})
+    if turn:
+        evidence.append({"kind": "turn", "strength": turn,
+                         "note": "情绪转向：" + (" / ".join(c.get("_turn_sig") or []) or "语气变化")})
+    if confront:
+        evidence.append({"kind": "structure", "strength": confront,
+                         "note": "对峙结构：" + (" / ".join(c.get("_conf_sig") or [])
+                                                  or "带压迫感的对话")})
+    if susp_ctx:
+        evidence.append({"kind": "structure", "strength": susp_ctx,
+                         "note": "悬念上下文：" + (" / ".join(c.get("_susp_sig") or [])
+                                                    or "信息缺口")})
     if intim:
-        evidence.append({"kind": "dialog", "strength": intim,
-                         "note": "亲密 / 接触台词"})
+        evidence.append({"kind": "dialog", "strength": intim, "note": "亲密 / 接触台词"})
     if motion or intensity:
         evidence.append({"kind": "visual", "strength": max(motion, intensity),
                          "note": "画面冲击 / 运动强度"})
@@ -723,26 +1155,29 @@ def classify_candidate(c: dict, *, conflict_words: set, reveal_words: set,
     source = "fusion" if (has_dialog and (motion or audio)) else ("dialog" if has_dialog else "visual")
 
     rank = float(c.get("score", 0.0))
-    rank *= (1.0 + TYPE_BOOST.get(primary, 0.0)
-             + (0.05 if len(types) > 1 else 0.0) + 0.03 * position)
-    if confidence < 0.45:
-        rank *= 0.92
+    # 低置信度显著降权（旧版只乘 0.92，过场戏照样霸榜）
+    rank *= (1.0 + (0.0 if generic else TYPE_BOOST.get(primary, 0.0))
+             + (0.05 if multi else 0.0) + 0.03 * position)
+    rank *= 0.70 + 0.55 * confidence
 
+    why = _why_note(primary, strength[primary], emo=emo, turn=turn,
+                    confront=confront, susp=susp_ctx, conflict=bool(conflict_hits),
+                    motion=motion, intensity=intensity, generic=generic)
     c.update({
         "types": types,
         "primary_type": primary,
-        "primary_label": TYPE_LABELS.get(primary, "剧情节点"),
+        "primary_label": "过场/无信号" if generic else TYPE_LABELS.get(primary, "剧情节点"),
         "subtype": _subtype(text, intim),
         "confidence": confidence,
         "signals": signals,
+        "type_scores": {t: round(strength[t], 3) for t in TYPE_ORDER},
         "evidence": evidence,
         "source": source,
         "has_dialog": has_dialog,
+        "generic": generic,
         "rank_score": round(rank, 2),
-        "rank_reason": (TYPE_LABELS.get(primary, "剧情节点") + " · "
-                        + ("多源印证 · " if len(types) > 1 else "")
-                        + ("稀缺加成 · " if TYPE_BOOST.get(primary, 0) >= 0.08 else "")
-                        + f"第{ep}集"),
+        "rank_reason": (f"{TYPE_LABELS.get(primary, '剧情节点')} · {why} · 第{ep}集"
+                        + (" · 多源印证" if multi else "")),
         "dedup_key": f"{ep}@{round(float(c['g0']) / 2.0)}",
         "quality": quality,
     })
@@ -854,24 +1289,32 @@ def ensure_front(picked: list[dict], cands: list[dict], goal: int,
     return picked
 
 
-def interleave_types(picked: list[dict]) -> list[dict]:
-    """展示顺序按类型轮转：前几条就能看到不同钩子，组内仍按强度降序。
+def interleave_types(picked: list[dict], window: int = 2) -> list[dict]:
+    """展示顺序：整体按强度降序，但避免连续两条同类型。
 
-    只改数组顺序、不改分数；配额与去重都在它之前完成，避免补进来的候选
-    又把同一类型堆在一起。
+    以前是"按类型分组后整组轮转"，副作用很明显：某个类型的候选很多时，
+    它排在后面的弱候选会被轮转硬提到别的类型最强候选之前——实测一条
+    置信度 0.20 的过场戏排在 0.75 的情感张力前面，只因为它属于"台词冲突"
+    这一组。现在改成贪心：始终取当前分最高、且类型不与前 window 条重复的
+    候选；实在没有别的类型才退回去取最高分。
     """
-    groups: dict[str, list[dict]] = {}
-    for c in picked:
-        groups.setdefault(c.get("primary_type") or "other", []).append(c)
-    for g in groups.values():
-        g.sort(key=lambda x: -x.get("_eff", x["rank_score"]))
+    pool = sorted(picked, key=lambda c: (-c.get("_eff", c["rank_score"]), c["g0"]))
     out: list[dict] = []
-    order = list(TYPE_ORDER) + ["other"]
-    while any(groups.get(t) for t in order):
-        for t in order:
-            g = groups.get(t)
-            if g:
-                out.append(g.pop(0))
+    recent: list[str] = []
+    while pool:
+        idx = 0
+        # 只在"同档"内为了类型多样让步：分数差出 15% 就不再换，
+        # 否则一条强张力会被后面那条弱过场顶掉位置。
+        floor = pool[0].get("_eff", pool[0]["rank_score"]) * 0.85
+        for i, c in enumerate(pool):
+            if c.get("_eff", c["rank_score"]) < floor:
+                break
+            if (c.get("primary_type") or "other") not in recent:
+                idx = i
+                break
+        c = pool.pop(idx)
+        out.append(c)
+        recent = (recent + [c.get("primary_type") or "other"])[-window:]
     return out
 
 
@@ -958,6 +1401,52 @@ def hook_key(c: dict) -> str:
     return f"{int(c['ep'])}@{float(c['g0']):.1f}"
 
 
+def _focus_signals(beats: list[dict], i: int) -> dict:
+    """第 i 拍当作钩子开场时的张力信号（同一拍开头的所有窗口共用）。
+
+    只看开场这一拍（太短再拼第二拍）而不是整个窗口：钩子的第一帧就是这句，
+    把后面几句过场也算进来会让「你先坐下」里的"你"把独白判成对峙。
+    """
+    b = beats[i]
+    focus = beats[i:i + 1]
+    if (float(b.get("dur") or 0.0) < 2.5 and i + 1 < len(beats)
+            and beats[i + 1]["ep"] == b["ep"]):
+        focus = beats[i:i + 2]
+    focus_text = " ".join(x["text"] for x in focus).strip()
+    hits = sorted({h for x in focus for h in x.get("hits", [])})
+    prev_text = beats[i - 1]["text"] if i > 0 and beats[i - 1]["ep"] == b["ep"] else ""
+    flags = _hit_flags(focus_text, hits)
+    ok_hits = {h for h, f in flags.items() if f == "ok"}
+    conflict_eff = ok_hits & LEX_CONFLICT
+    emo, emo_sig = _emotion_score(focus_text)
+    mode = _mode_of(focus_text)
+    turn, turn_sig = _emotion_turn(focus_text, prev_text, mode=mode)
+    # 爱恨同时出现（"我恨你…可我更爱你"）本身就是最短的那类情感张力：
+    # 单看情绪词只是"有情绪"，一爱一恨才是撕扯。
+    if _LOVE.search(focus_text) and _HATE.search(focus_text):
+        turn = min(1.0, round(turn + 0.12, 3))
+        turn_sig = list(turn_sig) + ["爱恨交织"]
+    confront, conf_sig = _confront_score(focus_text, focus, len(conflict_eff))
+    susp_focus, _ = suspense_of(focus_text)
+    susp_ctx, susp_sig = _suspense_ctx(susp_focus, focus_text,
+                                       conflict=bool(conflict_eff),
+                                       reveal=bool(ok_hits & LEX_REVEAL),
+                                       emo=emo, confront=confront)
+    conf_pat = bool(_CONFRONT_RE.search(focus_text))
+    qn = focus_text.count("？") + focus_text.count("?")
+    you_n = (focus_text.count("你") + focus_text.count("您")
+             + len(re.findall(r"(?<![a-z])(you|your)(?![a-z])", focus_text.lower())))
+    return {
+        "text": focus_text, "hits": hits, "conflict": conflict_eff, "flags": flags,
+        "emo": emo, "turn": turn, "confront": confront, "susp_ctx": susp_ctx,
+        "susp": susp_focus, "mode": mode, "conf_pat": conf_pat, "qn": qn,
+        "imp_q": bool(_IMPERATIVE_Q.search(focus_text)), "you_n": you_n,
+        "emo_sig": emo_sig, "turn_sig": turn_sig,
+        "conf_sig": conf_sig, "susp_sig": susp_sig,
+        "intim": _intimacy_score(focus_text),
+    }
+
+
 def find_highlights(beats: list[dict], top_k: int = 100,
                     min_dur: float = 4.5, max_dur: float = 20.0,
                     min_keep: int = 100, seed: int | None = None,
@@ -1001,6 +1490,7 @@ def find_highlights(beats: list[dict], top_k: int = 100,
     # 归一之后只有明显高于本剧常态的段落才算动作 / 爆发。
     act_ref = max(1.0, _pct([float(b.get("act") or 0.0) for b in beats], 0.75, 1.6))
     aud_ref = max(0.8, _pct([float(b.get("aud") or 0.0) for b in beats], 0.75, 0.8))
+    sig_cache: dict[int, dict] = {}
     for i in range(n):
         for take in (1, 2, 3, 4, 5):
             j = i + take
@@ -1016,9 +1506,19 @@ def find_highlights(beats: list[dict], top_k: int = 100,
             if dur < 2.6:
                 continue
             text = " ".join(b["text"] for b in win)
-            susp, shits = suspense_of(text)
-            hits = sorted(set(shits) | {h for b in win for h in b.get("hits", [])})
-            intim = _intimacy_score(text)
+            # 钩子的"那句话"是窗口开场的第一拍（太短再拼上第二拍）。
+            # 整窗聚合会把后面几句过场也带进来：「你先坐下」里的"你"就足以
+            # 把一段独白判成对峙（实测诱饵全线误判的根因）。
+            # 同一拍开头的 5 个窗口共用同一份信号，按拍缓存，只算一次。
+            sigs = sig_cache.get(i)
+            if sigs is None:
+                sigs = sig_cache[i] = _focus_signals(beats, i)
+            focus_text = sigs["text"]
+            hits = sigs["hits"]
+            conflict_eff = sigs["conflict"]
+            emo, turn, confront, susp_ctx = sigs["emo"], sigs["turn"], sigs["confront"], sigs["susp_ctx"]
+            intim = sigs["intim"]
+            susp = sigs["susp"]
             punct = min(1.6, len(_PUNCT.findall(text)) * 0.35)
             act = max(b.get("act", 0.0) for b in win)
             act_n = min(2.6, act / act_ref)
@@ -1052,7 +1552,9 @@ def find_highlights(beats: list[dict], top_k: int = 100,
             lead_bonus = act_n * max(0.0, 1.0 - max(0.0, float(peak_t) - g0) / 4.0)
             # 密度加权：同样信息量，越短越紧
             score = (raw * (1.0 + min(0.5, 4.0 / max(1.0, dur))) * 0.95
-                     + act_n * 2.2 + aud_n * 0.6 + susp * 0.8 + punct * 0.6
+                     + act_n * 2.2 + aud_n * 0.6 + susp * 0.35 + susp_ctx * 1.15
+                     + emo * 1.9 + turn * 1.1 + confront * 1.5
+                     + punct * 0.6
                      + 1.1 * lead_bonus
                      + (0.7 if short_strong else 0.0)
                      + (1.6 if at_end else 0.0))
@@ -1060,18 +1562,26 @@ def find_highlights(beats: list[dict], top_k: int = 100,
                 "g0": g0, "g1": g1,
                 "dur": round(dur, 3), "ep": win[0]["ep"],
                 "text": text[:200],
+                "_focus": focus_text,
+                "_flags": sigs["flags"], "_mode": sigs["mode"],
+                "_confpat": sigs["conf_pat"], "_qn": sigs["qn"],
+                "_impq": sigs["imp_q"], "_youn": sigs["you_n"],
                 "score": round(score, 2),
                 "act": round(act, 2),
                 "susp": round(susp, 2),
                 "intim": intim,
                 "at_end": at_end,
                 "short_strong": bool(short_strong),
-                "kind": _hook_kind(win, text, susp, act_n),
+                "kind": "",            # 由 classify_candidate 按主类型统一填
                 "hits": hits[:6],
                 "beats": [b["id"] for b in win],
                 "_v": round(vis, 3),
                 "_a": round(aud_n, 3),
                 "_burst": round(act_n, 3),
+                "_emo": emo, "_turn": turn, "_confront": confront,
+                "_susp_ctx": susp_ctx,
+                "_emo_sig": sigs["emo_sig"], "_turn_sig": sigs["turn_sig"],
+                "_conf_sig": sigs["conf_sig"], "_susp_sig": sigs["susp_sig"],
             })
 
     # 视觉候选的分数来自另一套量纲（事件强度约 0.85~3），直接混排会被台词分
@@ -1101,6 +1611,8 @@ def find_highlights(beats: list[dict], top_k: int = 100,
     for c in cands:
         classify_candidate(c, conflict_words=LEX_CONFLICT,
                            reveal_words=LEX_REVEAL, ep_count=ep_count)
+        # 旧的 kind 只剩兼容用途：一律从主类型映射，避免两套标签互相打架
+        c["kind"] = TYPE_KIND_ALIAS.get(c["primary_type"], "剧情节点")
         if c["quality"]["playable"]:
             kept_cands.append(c)
     cands = kept_cands
@@ -1245,9 +1757,13 @@ def find_highlights(beats: list[dict], top_k: int = 100,
                           int(round(goal * FRONT_SHARE)) if front_active else None)
     picked = interleave_types(picked)                  # 最后按类型轮转，避免同类霸榜
     for i, p in enumerate(picked):
-        for k in ("_eff", "_v", "_a", "_burst", "_vscore"):
+        for k in ("_eff", "_v", "_a", "_burst", "_vscore", "_emo", "_turn",
+                  "_confront", "_susp_ctx", "_emo_sig", "_turn_sig",
+                  "_conf_sig", "_susp_sig", "_flags", "_mode", "_confpat",
+                  "_qn", "_impq", "_youn"):
             p.pop(k, None)
         p["id"] = i
+        p["priority"] = i + 1        # 展示优先级（1 起），与前端顺序完全一致
     if want_pool:
         return picked, pool_total
     return picked
@@ -1407,6 +1923,9 @@ def analyze(proj: dict, seed: int | None = None,
             "eps": len(proj["episodes"]),
             "boost": FRONT_BOOST,
             "limit": lim,
+            # 识别口径版本 + 各类门槛：结果有疑问时能对上"当时用的是哪套规则"
+            "scorer": HOOK_SCORER,
+            "type_thresholds": dict(TYPE_THRESH),
         },
         "acts": len(acts),
         "visual_cands": len(visual),

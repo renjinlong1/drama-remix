@@ -1,7 +1,7 @@
 'use strict';
 
 /* 脚本构建标记：排查「按钮在、点了没反应」时先确认浏览器加载的是不是这一版 */
-window.__APP_BUILD__ = '2026-11-25.2';
+window.__APP_BUILD__ = '2026-12-02.1';
 
 /* 半新半旧的页面（新 app.js 配旧缓存 HTML，或反过来）会缺元素。
    以前第一处 $('#缺的').onclick = … 就抛 TypeError，整段脚本当场中断，
@@ -670,7 +670,13 @@ function renderHookFilter() {
 
 const HK_SIG_NAMES = {
   dialog: '台词', reveal: '身份', suspense: '悬念', motion: '画面运动',
-  audio: '声音', intensity: '冲击强度', stillness: '静态张力', position: '位置',
+  audio: '声音', intensity: '冲击强度', stillness: '静态画面', position: '位置',
+  emotion: '情绪浓度', turn: '情绪转折', confront: '对峙强度', suspctx: '悬念上下文',
+};
+const HK_TYPE_NAMES = {
+  energy: '高能画面', action: '动作冲突', dialog: '台词冲突', reveal: '身份反转',
+  intimacy: '亲密接触', suspense: '悬念留扣', tension: '情感张力',
+  performance: '戏点张力',
 };
 
 function openHookInfo(h) {
@@ -690,6 +696,15 @@ function openHookInfo(h) {
     const ev = (h.evidence || []).map((e) =>
       '<div class="hi-ev"><b>' + esc(e.kind || '') + '</b><span>' + esc(e.note || '') +
       '（' + Number(e.strength || 0).toFixed(2) + '）</span></div>').join('');
+    // 八类强度：让用户看到"为什么是这一类"，也看得到差多少就能翻成另一类
+    const ts = h.type_scores || {};
+    const tsRows = Object.keys(HK_TYPE_NAMES)
+      .map((k) => [k, Number(ts[k] || 0)])
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 4)
+      .map(([k, v]) => '<div class="hi-row"><span class="hi-nm">' + HK_TYPE_NAMES[k] +
+        '</span><span class="hi-bar"><i style="width:' + Math.round(v * 100) + '%"></i></span>' +
+        '<span class="hi-v">' + v.toFixed(2) + '</span></div>').join('');
     body.innerHTML =
       '<div class="hi-sec">判定</div>' +
       '<div class="hi-row"><span class="hi-nm">主类型</span><span>' +
@@ -700,6 +715,7 @@ function openHookInfo(h) {
         esc((h.types || []).join(' / ') || '-') + '</span></div>' +
       '<div class="hi-row"><span class="hi-nm">信号来源</span><span>' +
         esc(h.source || '-') + '　·　' + (h.has_dialog ? '有台词' : '无台词') + '</span></div>' +
+      (tsRows ? '<div class="hi-sec">类型强度</div>' + tsRows : '') +
       '<div class="hi-sec">信号强度</div>' + bars +
       '<div class="hi-sec">命中证据</div>' + (ev || '<div class="hi-warn">无</div>') +
       '<div class="hi-sec">排序理由</div><div class="hi-warn">' +
