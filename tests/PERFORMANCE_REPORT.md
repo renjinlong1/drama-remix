@@ -411,7 +411,7 @@ runtime\python.exe tests\bench.py --tag v2 --repeat 1
 
 接口：`GET /api/hwaccel`、`POST /api/hwaccel/recheck`、`POST /api/hwaccel/mode`；
 `/api/status` 带状态快照，`/api/doctor` 新增「硬件解码 / 后端自检 / 解码建议 / 解码回退」项。
-环境变量 `DC_HWACCEL=auto|smart|off|<后端名>`。
+环境变量 `DC_HWACCEL=default|auto|smart|off|<后端名>`；**默认 `default`（纯软件）**，需要硬件时在徽标里切或设 `DC_HWACCEL=auto`。
 
 ### 二次自检修复（P0 / P1）
 
