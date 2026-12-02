@@ -1159,6 +1159,8 @@ def classify_candidate(c: dict, *, conflict_words: set, reveal_words: set,
     rank *= (1.0 + (0.0 if generic else TYPE_BOOST.get(primary, 0.0))
              + (0.05 if multi else 0.0) + 0.03 * position)
     rank *= 0.70 + 0.55 * confidence
+    if generic:
+        rank *= 0.72        # 过场只用来凑数，不能挤在真钩子前面
 
     why = _why_note(primary, strength[primary], emo=emo, turn=turn,
                     confront=confront, susp=susp_ctx, conflict=bool(conflict_hits),
@@ -1756,6 +1758,10 @@ def find_highlights(beats: list[dict], top_k: int = 100,
                           max(1, int(round(goal * FRONT_MIN_SHARE))) if front_active else 0,
                           int(round(goal * FRONT_SHARE)) if front_active else None)
     picked = interleave_types(picked)                  # 最后按类型轮转，避免同类霸榜
+    # 过场（无任何正向证据）统一沉到队尾：它们只是用来把候选池铺满的，
+    # 不能因为窗口长、台词多就排在真钩子前面。
+    picked = ([c for c in picked if not c.get("generic")]
+              + [c for c in picked if c.get("generic")])
     for i, p in enumerate(picked):
         for k in ("_eff", "_v", "_a", "_burst", "_vscore", "_emo", "_turn",
                   "_confront", "_susp_ctx", "_emo_sig", "_turn_sig",

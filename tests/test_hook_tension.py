@@ -252,6 +252,9 @@ def test_contract(ctx: dict) -> None:
        [c.get("priority") for c in hl[:5]])
     ck("置信度都在 0~1", all(0.0 <= c.get("confidence", -1) <= 1.0 for c in hl), "")
     ck("每条候选都有判定证据", all(c.get("evidence") for c in hl), "")
+    gen = [bool(c.get("generic")) for c in hl]
+    first = gen.index(True) if True in gen else len(gen)
+    ck("过场候选统一排在真钩子之后", all(gen[first:]), gen[:20])
     ck("排序理由写清了依据",
        all(("·" in (c.get("rank_reason") or "")) and "第" in (c.get("rank_reason") or "")
            for c in hl), "")

@@ -1,5 +1,5 @@
 {
-  "when": "2026-12-02 09:44:12",
+  "when": "2026-12-02 09:53:57",
   "metrics": {
     "recall": 1.0,
     "type_acc": 1.0,
@@ -9,7 +9,7 @@
     "median_rank": 7,
     "ms": 17
   },
-  "total": 34,
+  "total": 35,
   "failed": 0,
   "checks": [
     {
@@ -151,6 +151,11 @@
       "name": "每条候选都有判定证据",
       "ok": true,
       "detail": ""
+    },
+    {
+      "name": "过场候选统一排在真钩子之后",
+      "ok": true,
+      "detail": "[False, False, False, False, False, False, False, False, False, False, False, False, False, True, True, True, True, True, True, True]"
     },
     {
       "name": "排序理由写清了依据",
