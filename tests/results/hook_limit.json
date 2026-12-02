@@ -68,7 +68,7 @@
     {
       "name": "hook_meta 带上限",
       "ok": true,
-      "detail": "{'front_eps': 15, 'front_count': 23, 'eps': 20, 'boost': 1.2, 'limit': 30}"
+      "detail": "{'front_eps': 15, 'front_count': 22, 'eps': 20, 'boost': 1.2, 'limit': 30, 'scorer': 'tension-v2', 'type_thresholds': {'energy': 0.55, 'action': 0.42, 'dialog': 0.35, 'reveal': 0.34, 'intimacy': 0.5, 'suspense': 0.34, 'tension': 0.45, 'performance': 0.4}}"
     },
     {
       "name": "下限钳到 10",
@@ -97,6 +97,11 @@
     },
     {
       "name": "还原时仍带项目上限",
+      "ok": true,
+      "detail": "30"
+    },
+    {
+      "name": "旧口径批次不再复用（按新规则重算）",
       "ok": true,
       "detail": "30"
     },
@@ -183,7 +188,7 @@
     {
       "name": "重置可复现",
       "ok": true,
-      "detail": "(44, 44)"
+      "detail": "(45, 45)"
     },
     {
       "name": "项目 payload 带 hook_limit",
@@ -196,6 +201,6 @@
       "detail": ""
     }
   ],
-  "total": 39,
+  "total": 40,
   "failed": 0
 }

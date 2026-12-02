@@ -1901,12 +1901,17 @@ def analyze(proj: dict, seed: int | None = None,
     # 补位顺序，回来的一批和用户刚看到的对不上。
     cur_items = proj.get("hook_current_items") or []
     hl = None
+    # 只复用"同一套识别口径"存下来的批次：换了词库 / 阈值后继续用旧批次，
+    # 会出现"类型、置信度、证据和当前规则对不上"的怪现象（实测某次升级后
+    # 41 条候选仍带着旧口径的 generic 标记）。没有版本戳的老批次按重新计算处理。
     try:
         # 存档里的这一批可能被手改 / 写坏（ep 是字符串、g1 是空值）：
         # 校验本身不能抛异常，否则整部剧打不开，直接当作没有存档批次、重新算一批。
-        reusable = bool(cur_items) and all(
-            1 <= int(c.get("ep", 0)) <= len(proj["episodes"])
-            and float(c.get("g1", 0)) <= total + 1.0 for c in cur_items)
+        reusable = (bool(cur_items)
+                    and proj.get("hook_scorer") == HOOK_SCORER
+                    and all(
+                         1 <= int(c.get("ep", 0)) <= len(proj["episodes"])
+                         and float(c.get("g1", 0)) <= total + 1.0 for c in cur_items))
     except (TypeError, ValueError, AttributeError):
         reusable = False
     if reusable:

@@ -735,6 +735,7 @@ def hooks_reseed(body: dict = Body(default={})):
                              | {analyzemod.hook_key(c) for c in hl})
     p["hook_current"] = [analyzemod.hook_key(c) for c in hl]
     p["hook_current_items"] = hl
+    p["hook_scorer"] = analyzemod.HOOK_SCORER
     p["hook_shown_items"] = _merge_hook_items(p.get("hook_shown_items"), hl)
     projmod.save(p)
     with LOCK:

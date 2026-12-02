@@ -100,10 +100,17 @@ def test_limits() -> None:
 
     first = a["highlights"]
     proj["hook_current_items"] = first[:12]
+    # 批次带口径版本戳：换了识别口径的旧批次不该被原样复用
+    proj["hook_scorer"] = A.HOOK_SCORER
     again = A.analyze(proj)
     ck("重开项目按 hook_current_items 还原", len(again["highlights"]) == 12,
        len(again["highlights"]))
     ck("还原时仍带项目上限", again.get("hook_limit") == 30, again.get("hook_limit"))
+
+    proj["hook_scorer"] = "old-scorer"
+    fresh = A.analyze(proj)
+    ck("旧口径批次不再复用（按新规则重算）", len(fresh["highlights"]) > 12,
+       len(fresh["highlights"]))
 
 
 def test_scene_reseed() -> None:
