@@ -1,7 +1,7 @@
 'use strict';
 
 /* 脚本构建标记：排查「按钮在、点了没反应」时先确认浏览器加载的是不是这一版 */
-window.__APP_BUILD__ = '2026-12-02.2';
+window.__APP_BUILD__ = '2026-12-04.2';
 
 /* 半新半旧的页面（新 app.js 配旧缓存 HTML，或反过来）会缺元素。
    以前第一处 $('#缺的').onclick = … 就抛 TypeError，整段脚本当场中断，
@@ -672,6 +672,7 @@ const HK_SIG_NAMES = {
   dialog: '台词', reveal: '身份', suspense: '悬念', motion: '画面运动',
   audio: '声音', intensity: '冲击强度', stillness: '静态画面', position: '位置',
   emotion: '情绪浓度', turn: '情绪转折', confront: '对峙强度', suspctx: '悬念上下文',
+  power: '权力动作', escalation: '冲突升级', vulnerability: '脆弱/隐忍',
 };
 const HK_TYPE_NAMES = {
   energy: '高能画面', action: '动作冲突', dialog: '台词冲突', reveal: '身份反转',

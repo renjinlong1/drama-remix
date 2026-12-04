@@ -1,15 +1,15 @@
 {
-  "when": "2026-12-02 09:56:43",
+  "when": "2026-12-04 09:22:14",
   "metrics": {
     "recall": 1.0,
     "type_acc": 1.0,
     "aligned": 1.0,
-    "candidates": 39,
-    "gt": 13,
-    "median_rank": 7,
-    "ms": 19
+    "candidates": 48,
+    "gt": 17,
+    "median_rank": 9,
+    "ms": 25
   },
-  "total": 35,
+  "total": 41,
   "failed": 0,
   "checks": [
     {
@@ -40,12 +40,12 @@
     {
       "name": "英文哀求同样识别",
       "ok": true,
-      "detail": "0.9"
+      "detail": "1.0"
     },
     {
       "name": "否定句不算高情绪（我不恨你）",
       "ok": true,
-      "detail": "0.3"
+      "detail": "0.0"
     },
     {
       "name": "命令转恳求 = 情绪转向 ≥0.8",
@@ -56,6 +56,36 @@
       "name": "陈述转命令不算情绪反转",
       "ok": true,
       "detail": "0.0"
+    },
+    {
+      "name": "承诺被打破 + 被抛下 ≥0.6",
+      "ok": true,
+      "detail": "(0.77, ['一个人', '被抛下', '承诺被打破'])"
+    },
+    {
+      "name": "语义线索写进证据",
+      "ok": true,
+      "detail": "['一个人', '被抛下', '承诺被打破']"
+    },
+    {
+      "name": "上一拍在骂、这一拍硬撑 = 压着不说",
+      "ok": true,
+      "detail": "(0.45, ['压着不说'])"
+    },
+    {
+      "name": "权力动作可识别",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "当众施压可识别",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "最后通牒可识别",
+      "ok": true,
+      "detail": ""
     },
     {
       "name": "质问结构 ≥0.5",
@@ -70,7 +100,7 @@
     {
       "name": "寒暄问句悬念 <0.34",
       "ok": true,
-      "detail": "0.125"
+      "detail": "0.111"
     },
     {
       "name": "信息缺口型悬念 ≥0.7",
@@ -90,17 +120,17 @@
     {
       "name": "召回 100%",
       "ok": true,
-      "detail": "13/13"
+      "detail": "17/17"
     },
     {
       "name": "类型准确 ≥90%",
       "ok": true,
-      "detail": "13/13"
+      "detail": "17/17"
     },
     {
       "name": "起点对齐 ≥85%",
       "ok": true,
-      "detail": "13/13"
+      "detail": "17/17"
     },
     {
       "name": "诱饵不被判成具体钩子类型",
@@ -115,22 +145,22 @@
     {
       "name": "张力类确实存在（不是被挤没）",
       "ok": true,
-      "detail": "6"
+      "detail": "8"
     },
     {
       "name": "戏点类确实存在",
       "ok": true,
-      "detail": "3"
+      "detail": "5"
     },
     {
       "name": "耗时 < 400ms",
       "ok": true,
-      "detail": "19ms"
+      "detail": "25ms"
     },
     {
       "name": "每条候选都有 13 个信号维度",
       "ok": true,
-      "detail": "['audio', 'confront', 'dialog', 'emotion', 'intensity', 'intimacy', 'motion', 'position', 'reveal', 'stillness', 'suspctx', 'suspense', 'turn']"
+      "detail": "['audio', 'confront', 'dialog', 'emotion', 'escalation', 'intensity', 'intimacy', 'motion', 'position', 'power', 'reveal', 'stillness', 'suspctx', 'suspense', 'turn', 'vulnerability']"
     },
     {
       "name": "每条候选都有 8 类强度",
@@ -155,7 +185,7 @@
     {
       "name": "过场候选统一排在真钩子之后",
       "ok": true,
-      "detail": "[False, False, False, False, False, False, False, False, False, False, False, False, False, True, True, True, True, True, True, True]"
+      "detail": "[False, False, False, False, False, False, False, False, False, False, False, False, False, False, False, False, False, True, True, True]"
     },
     {
       "name": "排序理由写清了依据",
@@ -170,7 +200,7 @@
     {
       "name": "hook_meta 带识别口径版本",
       "ok": true,
-      "detail": "{'front_eps': 15, 'front_count': 39, 'eps': 21, 'boost': 1.2, 'limit': 100, 'scorer': 'tension-v2', 'type_thresholds': {'energy': 0.55, 'action': 0.42, 'dialog': 0.35, 'reveal': 0.34, 'intimacy': 0.5, 'suspense': 0.34, 'tension': 0.45, 'performance': 0.4}}"
+      "detail": "{'front_eps': 15, 'front_count': 45, 'eps': 26, 'boost': 1.2, 'limit': 100, 'scorer': 'tension-v3', 'type_thresholds': {'energy': 0.55, 'action': 0.42, 'dialog': 0.35, 'reveal': 0.34, 'intimacy': 0.5, 'suspense': 0.34, 'tension': 0.45, 'performance': 0.4}}"
     },
     {
       "name": "第3集 tension 有情绪/结构证据",
@@ -185,7 +215,7 @@
     {
       "name": "换种子后仍有 ≥60% 重合（抖动不改变基本判断）",
       "ok": true,
-      "detail": "0.87"
+      "detail": "0.88"
     }
   ]
 }

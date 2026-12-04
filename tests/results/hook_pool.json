@@ -3,7 +3,7 @@
     {
       "name": "初始候选非空",
       "ok": true,
-      "detail": "44"
+      "detail": "45"
     },
     {
       "name": "初始项目没有展示记录",
@@ -18,7 +18,7 @@
     {
       "name": "第 1 批有足够候选",
       "ok": true,
-      "detail": "19"
+      "detail": "17"
     },
     {
       "name": "第 2 批不与之前的批次重叠",
@@ -28,7 +28,7 @@
     {
       "name": "第 2 批有足够候选",
       "ok": true,
-      "detail": "3"
+      "detail": "7"
     },
     {
       "name": "连续换批最终会抽干",
@@ -48,7 +48,7 @@
     {
       "name": "抽干时允许从头再看",
       "ok": true,
-      "detail": "{'ok': False, 'exhausted': True, 'can_reset': True, 'msg': '没看过的候选只剩 2 个，凑不成新的一批了', 'left': 2, 'shown_total': 66, 'hook_limit': 100, 'highlights': [{'g0': 1192.74, 'g1': 1198.2, 'dur': 5.46, 'ep': 14, 'text': '我们走吧，今天先到这里', 'score': 4.92, 'act': 3.4, 'susp': 0.0, 'intim': 0.0, 'at_end': False, 'short_strong': False, 'kind': '剧情节点', 'hits': [], 'beats': [82], 'types': ['tension', 'performance'], 'primary_type': 'tension', 'primary_label': '情感张力', 'subtype': '', 'confidence': 0.844, 'signals': {'dialog': 0.069, 'reveal': 0.0, 'suspense': 0.0, 'intimacy': 0.0, 'motion': 0.014, 'audio': 0.714, 'intensity': 0.4, 'stillness': 0.807, 'position': 0.35}, 'evidence': [{'kind': 'visual', 'strength': 0.4, 'note': '画面冲击 / 运动强度'}, {'kind': 'audio', 'strength': 0.714, 'note': '声音强度'}], 'source': 'fusion', 'has_dialog': True, 'rank_score': 5.61, 'rank_reason': '情感张力 · 多源印证 · 稀缺加成 · 第14集', 'dedup_key': '14@596', 'quality': {'playable': True, 'first_frame_ok': True, 'complete': True}, 'front': True, 'id': 0}, {'g0': 1542.34, 'g1': 1559.0, 'dur': 16.66, 'ep': 18, 'text': '我们走吧，今天先到这里 你先坐下，我慢慢跟你说 这件事以后再说吧', 'score': 5.58, 'act': 3.4, 'susp': 0.0, 'intim': 0.0, 'at_end': False, 'short_strong': False, 'kind': '剧情节点', 'hits': [], 'beats': [102, 103, 104], 'types': ['tension', 'performance'], 'primary_type': 'tension', 'primary_label': '情感张力', 'subtype': '', 'confidence': 0.907, 'signals': {'dialog': 0.2, 'reveal': 0.0, 'suspense': 0.0, 'intimacy': 0.0, 'motion': 0.014, 'audio': 0.714, 'intensity': 0.4, 'stillness': 1.0, 'position': 0.15}, 'evidence': [{'kind': 'visual', 'strength': 0.4, 'note': '画面冲击 / 运动强度'}, {'kind': 'audio', 'strength': 0.714, 'note': '声音强度'}], 'source': 'fusion', 'has_dialog': True, 'rank_score': 6.33, 'rank_reason': '情感张力 · 多源印证 · 稀缺加成 · 第18集', 'dedup_key': '18@771', 'quality': {'playable': True, 'first_frame_ok': True, 'complete': True}, 'id': 1}, {'g0': 1649.14, 'g1': 1660.2, 'dur': 11.06, 'ep': 19, 'text': '我明白了，你别担心 好，那就这样定了', 'score': 4.8, 'act': 3.4, 'susp': 0.0, 'intim': 0.0, 'at_end': False, 'short_strong': False, 'kind': '剧情节点', 'hits': [], 'beats': [111, 112], 'types': ['tension', 'performance'], 'primary_type': 'tension', 'primary_label': '情感张力', 'subtype': '', 'confidence': 0.907, 'signals': {'dialog': 0.113, 'reveal': 0.0, 'suspense': 0.0, 'intimacy': 0.0, 'motion': 0.014, 'audio': 0.714, 'intensity': 0.4, 'stillness': 1.0, 'position': 0.1}, 'evidence': [{'kind': 'visual', 'strength': 0.4, 'note': '画面冲击 / 运动强度'}, {'kind': 'audio', 'strength': 0.714, 'note': '声音强度'}], 'source': 'fusion', 'has_dialog': True, 'rank_score': 5.44, 'rank_reason': '情感张力 · 多源印证 · 稀缺加成 · 第19集', 'dedup_key': '19@825', 'quality': {'playable': True, 'first_frame_ok': True, 'complete': True}, 'id': 2}]}"
+      "detail": "{'ok': False, 'exhausted': True, 'can_reset': True, 'msg': '没看过的候选只剩 2 个，凑不成新的一批了', 'left': 2, 'shown_total': 69, 'hook_limit': 100, 'highlights': [{'g0': 1012.74, 'g1': 1018.2, 'dur': 5.46, 'ep': 12, 'text': '我明白了，你别担心', 'score': 5.36, 'act': 3.4, 'susp': 0.0, 'intim': 0.0, 'at_end': False, 'short_strong': False, 'kind': '剧情节点', 'hits': [], 'beats': [70], 'types': ['dialog'], 'primary_type': 'dialog', 'primary_label': '过场/无信号', 'subtype': '', 'confidence': 0.15, 'signals': {'dialog': 0.0, 'reveal': 0.0, 'suspense': 0.0, 'intimacy': 0.0, 'motion': 0.022, 'audio': 0.714, 'intensity': 0.4, 'stillness': 0.799, 'position': 0.45, 'emotion': 0.15, 'turn': 0.0, 'confront': 0.12, 'suspctx': 0.0, 'power': 0.0, 'escalation': 0.0, 'vulnerability': 0.0}, 'type_scores': {'energy': 0.379, 'action': 0.4, 'dialog': 0.0, 'reveal': 0.0, 'intimacy': 0.0, 'suspense': 0.0, 'tension': 0.0, 'performance': 0.0}, 'evidence': [{'kind': 'emotion', 'strength': 0.15, 'note': '情绪浓度：别'}, {'kind': 'structure', 'strength': 0.12, 'note': '对峙结构：带压迫感的对话'}, {'kind': 'visual', 'strength': 0.4, 'note': '画面冲击 / 运动强度'}, {'kind': 'audio', 'strength': 0.714, 'note': '声音强度'}], 'source': 'fusion', 'has_dialog': True, 'generic': True, 'rank_score': 3.06, 'rank_reason': '台词冲突 · 无有效张力信号 · 第12集', 'dedup_key': '12@506', 'quality': {'playable': True, 'first_frame_ok': True, 'complete': True}, 'front': True, 'id': 0, 'priority': 1}, {'g0': 1282.74, 'g1': 1288.2, 'dur': 5.46, 'ep': 15, 'text': '你先坐下，我慢慢跟你说', 'score': 5.28, 'act': 3.4, 'susp': 0.0, 'intim': 0.0, 'at_end': False, 'short_strong': False, 'kind': '剧情节点', 'hits': [], 'beats': [88], 'types': ['dialog'], 'primary_type': 'dialog', 'primary_label': '过场/无信号', 'subtype': '', 'confidence': 0.15, 'signals': {'dialog': 0.0, 'reveal': 0.0, 'suspense': 0.0, 'intimacy': 0.0, 'motion': 0.022, 'audio': 0.714, 'intensity': 0.4, 'stillness': 0.799, 'position': 0.3, 'emotion': 0.0, 'turn': 0.0, 'confront': 0.24, 'suspctx': 0.0, 'power': 0.0, 'escalation': 0.0, 'vulnerability': 0.0}, 'type_scores': {'energy': 0.379, 'action': 0.4, 'dialog': 0.0, 'reveal': 0.0, 'intimacy': 0.0, 'suspense': 0.0, 'tension': 0.0, 'performance': 0.0}, 'evidence': [{'kind': 'structure', 'strength': 0.24, 'note': '对峙结构：对话指向明确'}, {'kind': 'visual', 'strength': 0.4, 'note': '画面冲击 / 运动强度'}, {'kind': 'audio', 'strength': 0.714, 'note': '声音强度'}], 'source': 'fusion', 'has_dialog': True, 'generic': True, 'rank_score': 3.0, 'rank_reason': '台词冲突 · 无有效张力信号 · 第15集', 'dedup_key': '15@641', 'quality': {'playable': True, 'first_frame_ok': True, 'complete': True}, 'front': True, 'id': 1, 'priority': 2}, {'g0': 553.54, 'g1': 559.0, 'dur': 5.46, 'ep': 7, 'text': '天气不错，出去走走', 'score': 4.89, 'act': 3.4, 'susp': 0.0, 'intim': 0.0, 'at_end': False, 'short_strong': False, 'kind': '剧情节点', 'hits': [], 'beats': [38], 'types': ['dialog'], 'primary_type': 'dialog', 'primary_label': '过场/无信号', 'subtype': '', 'confidence': 0.15, 'signals': {'dialog': 0.0, 'reveal': 0.0, 'suspense': 0.0, 'intimacy': 0.0, 'motion': 0.022, 'audio': 0.714, 'intensity': 0.4, 'stillness': 0.799, 'position': 0.7, 'emotion': 0.0, 'turn': 0.0, 'confront': 0.0, 'suspctx': 0.0, 'power': 0.0, 'escalation': 0.0, 'vulnerability': 0.0}, 'type_scores': {'energy': 0.379, 'action': 0.4, 'dialog': 0.0, 'reveal': 0.0, 'intimacy': 0.0, 'suspense': 0.0, 'tension': 0.0, 'performance': 0.0}, 'evidence': [{'kind': 'visual', 'strength': 0.4, 'note': '画面冲击 / 运动强度'}, {'kind': 'audio', 'strength': 0.714, 'note': '声音强度'}], 'source': 'fusion', 'has_dialog': True, 'generic': True, 'rank_score': 2.81, 'rank_reason': '台词冲突 · 无有效张力信号 · 第7集', 'dedup_key': '7@277', 'quality': {'playable': True, 'first_frame_ok': True, 'complete': True}, 'front': True, 'id': 2, 'priority': 3}, {'g0': 1733.54, 'g1': 1750.2, 'dur': 16.66, 'ep': 20, 'text': '我明白了，你别担心 好，那就这样定了 我们走吧，今天先到这里', 'score': 5.62, 'act': 3.4, 'susp': 0.0, 'intim': 0.0, 'at_end': False, 'short_strong': False, 'kind': '剧情节点', 'hits': [], 'beats': [116, 117, 118], 'types': ['dialog'], 'primary_type': 'dialog', 'primary_label': '过场/无信号', 'subtype': '', 'confidence': 0.205, 'signals': {'dialog': 0.1, 'reveal': 0.0, 'suspense': 0.0, 'intimacy': 0.0, 'motion': 0.022, 'audio': 0.714, 'intensity': 0.4, 'stillness': 0.799, 'position': 0.05, 'emotion': 0.15, 'turn': 0.0, 'confront': 0.12, 'suspctx': 0.0, 'power': 0.0, 'escalation': 0.0, 'vulnerability': 0.0}, 'type_scores': {'energy': 0.379, 'action': 0.4, 'dialog': 0.1, 'reveal': 0.0, 'intimacy': 0.0, 'suspense': 0.0, 'tension': 0.0, 'performance': 0.0}, 'evidence': [{'kind': 'emotion', 'strength': 0.15, 'note': '情绪浓度：别'}, {'kind': 'structure', 'strength': 0.12, 'note': '对峙结构：带压迫感的对话'}, {'kind': 'visual', 'strength': 0.4, 'note': '画面冲击 / 运动强度'}, {'kind': 'audio', 'strength': 0.714, 'note': '声音强度'}], 'source': 'fusion', 'has_dialog': True, 'generic': True, 'rank_score': 3.29, 'rank_reason': '台词冲突 · 无有效张力信号 · 第20集', 'dedup_key': '20@867', 'quality': {'playable': True, 'first_frame_ok': True, 'complete': True}, 'id': 3, 'priority': 4}, {'g0': 1620.34, 'g1': 1625.8, 'dur': 5.46, 'ep': 19, 'text': '你先坐下，我慢慢跟你说', 'score': 5.28, 'act': 3.4, 'susp': 0.0, 'intim': 0.0, 'at_end': False, 'short_strong': False, 'kind': '剧情节点', 'hits': [], 'beats': [108], 'types': ['dialog'], 'primary_type': 'dialog', 'primary_label': '过场/无信号', 'subtype': '', 'confidence': 0.15, 'signals': {'dialog': 0.0, 'reveal': 0.0, 'suspense': 0.0, 'intimacy': 0.0, 'motion': 0.022, 'audio': 0.714, 'intensity': 0.4, 'stillness': 0.799, 'position': 0.1, 'emotion': 0.0, 'turn': 0.0, 'confront': 0.24, 'suspctx': 0.0, 'power': 0.0, 'escalation': 0.0, 'vulnerability': 0.0}, 'type_scores': {'energy': 0.379, 'action': 0.4, 'dialog': 0.0, 'reveal': 0.0, 'intimacy': 0.0, 'suspense': 0.0, 'tension': 0.0, 'performance': 0.0}, 'evidence': [{'kind': 'structure', 'strength': 0.24, 'note': '对峙结构：对话指向明确'}, {'kind': 'visual', 'strength': 0.4, 'note': '画面冲击 / 运动强度'}, {'kind': 'audio', 'strength': 0.714, 'note': '声音强度'}], 'source': 'fusion', 'has_dialog': True, 'generic': True, 'rank_score': 2.98, 'rank_reason': '台词冲突 · 无有效张力信号 · 第19集', 'dedup_key': '19@810', 'quality': {'playable': True, 'first_frame_ok': True, 'complete': True}, 'id': 4, 'priority': 5}, {'g0': 1637.94, 'g1': 1654.6, 'dur': 16.66, 'ep': 19, 'text': '这件事以后再说吧 天气不错，出去走走 我明白了，你别担心', 'score': 5.54, 'act': 3.4, 'susp': 0.0, 'intim': 0.0, 'at_end': False, 'short_strong': False, 'kind': '剧情节点', 'hits': [], 'beats': [109, 110, 111], 'types': ['dialog'], 'primary_type': 'dialog', 'primary_label': '过场/无信号', 'subtype': '', 'confidence': 0.205, 'signals': {'dialog': 0.1, 'reveal': 0.0, 'suspense': 0.0, 'intimacy': 0.0, 'motion': 0.022, 'audio': 0.714, 'intensity': 0.4, 'stillness': 0.799, 'position': 0.1, 'emotion': 0.0, 'turn': 0.0, 'confront': 0.0, 'suspctx': 0.0, 'power': 0.0, 'escalation': 0.0, 'vulnerability': 0.0}, 'type_scores': {'energy': 0.379, 'action': 0.4, 'dialog': 0.1, 'reveal': 0.0, 'intimacy': 0.0, 'suspense': 0.0, 'tension': 0.0, 'performance': 0.0}, 'evidence': [{'kind': 'visual', 'strength': 0.4, 'note': '画面冲击 / 运动强度'}, {'kind': 'audio', 'strength': 0.714, 'note': '声音强度'}], 'source': 'fusion', 'has_dialog': True, 'generic': True, 'rank_score': 3.25, 'rank_reason': '台词冲突 · 无有效张力信号 · 第19集', 'dedup_key': '19@819', 'quality': {'playable': True, 'first_frame_ok': True, 'complete': True}, 'id': 5, 'priority': 6}, {'g0': 1440.34, 'g1': 1451.4, 'dur': 11.06, 'ep': 17, 'text': '好，那就这样定了 我们走吧，今天先到这里', 'score': 4.83, 'act': 3.4, 'susp': 0.0, 'intim': 0.0, 'at_end': False, 'short_strong': False, 'kind': '剧情节点', 'hits': [], 'beats': [96, 97], 'types': ['dialog'], 'primary_type': 'dialog', 'primary_label': '过场/无信号', 'subtype': '', 'confidence': 0.205, 'signals': {'dialog': 0.1, 'reveal': 0.0, 'suspense': 0.0, 'intimacy': 0.0, 'motion': 0.022, 'audio': 0.714, 'intensity': 0.4, 'stillness': 0.799, 'position': 0.2, 'emotion': 0.0, 'turn': 0.0, 'confront': 0.0, 'suspctx': 0.0, 'power': 0.0, 'escalation': 0.0, 'vulnerability': 0.0}, 'type_scores': {'energy': 0.379, 'action': 0.4, 'dialog': 0.1, 'reveal': 0.0, 'intimacy': 0.0, 'suspense': 0.0, 'tension': 0.0, 'performance': 0.0}, 'evidence': [{'kind': 'visual', 'strength': 0.4, 'note': '画面冲击 / 运动强度'}, {'kind': 'audio', 'strength': 0.714, 'note': '声音强度'}], 'source': 'fusion', 'has_dialog': True, 'generic': True, 'rank_score': 2.84, 'rank_reason': '台词冲突 · 无有效张力信号 · 第17集', 'dedup_key': '17@720', 'quality': {'playable': True, 'first_frame_ok': True, 'complete': True}, 'id': 6, 'priority': 7}]}"
     },
     {
       "name": "抽干后没有可换的剩余",
@@ -58,17 +58,17 @@
     {
       "name": "重开项目回到最后一批",
       "ok": true,
-      "detail": "['14@1192.7', '18@1542.3', '19@1649.1'] vs ['14@1192.7', '18@1542.3', '19@1649.1']"
+      "detail": "['12@1012.7', '15@1282.7', '7@553.5'] vs ['12@1012.7', '15@1282.7', '7@553.5']"
     },
     {
       "name": "重置后重新从第一批开始",
       "ok": true,
-      "detail": "['16@1375.8', '2@101.5', '7@545.9'] vs ['16@1375.8', '2@101.5', '7@545.9']"
+      "detail": "['2@101.5', '7@545.9', '4@292.7'] vs ['2@101.5', '7@545.9', '4@292.7']"
     },
     {
       "name": "重置后展示记录清零重算",
       "ok": true,
-      "detail": "44"
+      "detail": "45"
     },
     {
       "name": "候选身份按 0.1 秒取整",
@@ -84,6 +84,6 @@
   "total": 16,
   "failed": 0,
   "batches": 3,
-  "shown": 66,
-  "time": "2026-11-23 14:33:27"
+  "shown": 69,
+  "time": "2026-12-04 09:22:13"
 }

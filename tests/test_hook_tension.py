@@ -46,9 +46,15 @@ TARGETS: list[tuple[str, str]] = [
     ("tension", "你走吧。……不，你别走，我求你。"),
     ("tension", "我跪下来求你还不行吗？你到底要怎样才肯放过我！"),
     ("tension", "我恨你……可我更恨我自己还爱你。"),
+    # 情感张力的两类"关系状态"写法：承诺被打破、被抛下
+    ("tension", "你答应过我的，你说过不会丢下我一个人。"),
+    ("tension", "You promised me. You said you'd never leave me."),
     # 戏点张力：摊牌 / 逼问，靠来回压迫而不是骂词
     ("performance", "你敢看着我的眼睛，把刚才的话再说一遍吗？"),
     ("performance", "我给你最后一次机会，说实话，孩子到底是谁的？"),
+    # 戏点张力的两类"压迫"写法：权力动作 + 当众施压；题材式驱逐
+    ("performance", "跪下。当着所有人的面，把刚才的话再说一遍。"),
+    ("performance", "I, Alpha Logan, reject you as my mate. Get out."),
     # 悬念留扣：特指追问 + 信息缺口
     ("suspense", "你根本不知道，那天晚上站在门外的人是谁。"),
     ("suspense", "如果我说，这一切都是你父亲安排的，你信吗？"),
@@ -70,6 +76,7 @@ DECOYS = [
     "别打了吧，这事就算过去了。",
     "Are you okay? Do you need some water?",
     "I don't hate you, I never did.",
+    "You promised to call me, right?",
 ]
 
 
@@ -150,6 +157,15 @@ def test_rules() -> None:
     ck("命令转恳求 = 情绪转向 ≥0.8", turn >= 0.8, (turn, sig))
     turn2, _ = A._emotion_turn("你给我滚出去", "你先坐下")
     ck("陈述转命令不算情绪反转", turn2 < 0.8, turn2)
+
+    emo3, hits3 = A._emotion_score("你答应过我的，你说过不会丢下我一个人。")
+    ck("承诺被打破 + 被抛下 ≥0.6", emo3 >= 0.6, (emo3, hits3))
+    ck("语义线索写进证据", ("承诺被打破" in hits3) or ("被抛下" in hits3), hits3)
+    t3, s3 = A._emotion_turn("我没事，我早就习惯了", "你给我滚出去")
+    ck("上一拍在骂、这一拍硬撑 = 压着不说", t3 >= 0.45 and "压着不说" in s3, (t3, s3))
+    ck("权力动作可识别", bool(A._POWER_MOVE.search("你给我跪下")), "")
+    ck("当众施压可识别", bool(A._PUBLIC.search("当着所有人的面")), "")
+    ck("最后通牒可识别", bool(A._THREAT.search("这是最后一次机会")), "")
 
     cf, _ = A._confront_score("你敢再说一遍？", [], 0)
     ck("质问结构 ≥0.5", cf >= 0.5, cf)

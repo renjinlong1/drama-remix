@@ -3,7 +3,7 @@
     "highlights": 45,
     "gt": 20,
     "recall": 1.0,
-    "type_acc": 1.0,
+    "type_acc": 0.95,
     "aligned": 1.0,
     "precision": 0.489,
     "precision_top": 0.917,
@@ -34,7 +34,7 @@
     {
       "name": "类型标注准确率 ≥ 70%",
       "ok": true,
-      "detail": "1.0"
+      "detail": "0.95"
     },
     {
       "name": "起点对齐 ≥ 80%（第一帧就是那一下）",
@@ -54,12 +54,12 @@
     {
       "name": "候选里不再清一色动作冲突",
       "ok": true,
-      "detail": "['action', 'dialog', 'reveal']"
+      "detail": "['action', 'dialog', 'performance', 'reveal']"
     },
     {
       "name": "诊断耗时 < 400ms",
       "ok": true,
-      "detail": "14ms"
+      "detail": "18ms"
     },
     {
       "name": "两次识别结果一致",
@@ -69,5 +69,5 @@
   ],
   "total": 11,
   "failed": 0,
-  "time": "2026-12-02 09:56:43"
+  "time": "2026-12-04 09:22:13"
 }
