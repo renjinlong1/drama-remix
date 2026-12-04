@@ -277,26 +277,40 @@ def load(path: str | Path) -> dict:
     return json.loads(Path(path).read_text(encoding="utf-8"))
 
 
-def folder_ok(proj: dict) -> bool:
-    """这部剧的源视频是不是还在这台电脑上。
+def _folder_state(proj: dict) -> str:
+    """源视频的三种状态：ok / gone / unknown。
 
-    项目文件里存的是绝对路径。换台电脑（或把移动硬盘拔了）以后，
-    文件还在、视频没了——这时候打开只会看到一堆黑缩略图，
-    必须提前判断出来，别让人以为"识别错了"。
+    "不在"和"暂时看不到"必须分开：移动硬盘休眠、网盘目录被占用、盘符刚掉线时，
+    `is_dir()` 会瞬时返回 False。旧实现把它当"源视频已删除"，一次瞬断就把整个
+    项目库清空了（2026-12-04 实测：两部剧的素材目录其实都在，却被判失效删除）。
+
+    判定规则：目录不在、但**父目录可访问** → 确实被删了（gone）；
+    目录和父目录都不可访问 → 无法判断（unknown），一律保留。
     """
     folder = str(proj.get("folder") or "").strip()
     if folder:
+        p = Path(folder)
         try:
-            return Path(folder).is_dir()
+            if p.is_dir():
+                return "ok"
         except OSError:
-            return False
+            return "unknown"
+        try:
+            return "gone" if p.parent.is_dir() else "unknown"
+        except OSError:
+            return "unknown"
     eps = proj.get("episodes") or []
     if not eps:
-        return False
+        return "gone"
     try:
-        return Path(str(eps[0].get("path") or "")).exists()
+        return "ok" if Path(str(eps[0].get("path") or "")).exists() else "gone"
     except OSError:
-        return False
+        return "unknown"
+
+
+def folder_ok(proj: dict) -> bool:
+    """这部剧的源视频是不是还在这台电脑上（unknown 按"还在"处理，宁可留着）。"""
+    return _folder_state(proj) != "gone"
 
 
 _RECENT_CACHE: dict = {"key": None, "items": []}
@@ -398,7 +412,8 @@ def purge_missing() -> list[str]:
             d = json.loads(p.read_text(encoding="utf-8"))
         except Exception:  # noqa: BLE001
             continue
-        if folder_ok(d):
+        # 只有"确定不在"才删；unknown（盘没挂上 / 目录临时不可访问）一律保留
+        if _folder_state(d) != "gone":
             continue
         try:
             from . import vision as visionmod

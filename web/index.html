@@ -73,7 +73,7 @@
     <section class="card">
       <div class="ch"><h3>最近项目</h3>
         <button class="btn xs ghost rechide" id="btnPurgeMiss" hidden
-          title="清掉源视频已经不在本机的项目（换电脑后带过来的旧存档）">清理失效</button>
+          title="清掉源视频确实已不在本机的项目（只删项目存档，原片和字幕缓存保留）；盘符临时不可访问时不会误删">清理失效</button>
         <button class="btn xs ghost recnew" id="btnNewProj" title="导入一部新剧：选文件夹后走同一套扫描流程">＋ 新建</button>
       </div>
       <div class="cb nopad">
@@ -185,7 +185,12 @@
       <div class="cb scroll tabpane" id="panePlan">
         <label class="lab">目标时长 <b id="tgVal">6.0 分钟</b></label>
         <input type="range" id="target" min="120" max="900" step="10" value="360" class="rng">
-        <div class="scale"><span>2 分</span><span>4 分</span><span>6 分</span><span>8 分</span><span>10 分</span></div>
+        <div class="scale"><span>2 分</span><span>5 分</span><span>8 分</span><span>11 分</span><span>15 分</span></div>
+        <div class="hltargets">
+          <button type="button" class="btn xs ghost" data-tgmin="300">5 分钟</button>
+          <button type="button" class="btn xs ghost" data-tgmin="600">10 分钟</button>
+          <button type="button" class="btn xs ghost" data-tgmin="900">15 分钟</button>
+        </div>
         <select id="endMode" class="input" title="自动：在目标时长附近挑一个没讲完的卡点——未答问题、未落动作、将揭身份；不会为了收束硬停在集末或剧终">
           <option value="auto">结尾：自动留悬念（推荐）</option>
           <option value="point">结尾：用我指定的结尾钩子</option>

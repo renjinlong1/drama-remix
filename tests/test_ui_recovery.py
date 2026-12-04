@@ -101,13 +101,23 @@ with tempfile.TemporaryDirectory(prefix="dc_ui_") as td:
     ck("scan 入口含墓碑撤销代码", 'STATE["forgotten"].discard(projmod._safe_name(name))' in PY)
     ck("scan 收尾含墓碑检查", 'in STATE["forgotten"]' in PY)
 
-    # purge_missing 同样做彻底清理
-    jf.write_text(json.dumps({"name": name, "folder": "Z:\\不存在的盘", "episodes": []}), encoding="utf-8")
+    # purge_missing：目录被删、但父目录还在 = 确定失效，才清
+    jf.write_text(json.dumps({"name": name, "folder": str(tmp / "已被删除的素材目录"),
+                              "episodes": []}), encoding="utf-8")
     bak.write_text("{}", encoding="utf-8")
     appmod.STATE["forgotten"].clear()
     gone = appmod.purge_missing()
     ck("清理失效返回被删名称", name in gone.get("removed", []), gone)
     ck("清理失效也删 .bak / 立墓碑", not bak.exists() and safe in appmod.STATE["forgotten"])
+
+    # 盘符 / 父目录都不可访问 = 无法判断（移动硬盘休眠、网盘瞬断），必须保留。
+    # 2026-12-04 实测：一次瞬时不可访问把整个项目库判成失效清空，这条是护栏。
+    jf.write_text(json.dumps({"name": name, "folder": "Z:\\不存在的盘\\某剧",
+                              "episodes": []}), encoding="utf-8")
+    appmod.STATE["forgotten"].clear()
+    kept = appmod.purge_missing()
+    ck("无法确认失效时不删项目", name not in kept.get("removed", []) and jf.exists(), kept)
+    ck("unknown 不立墓碑", safe not in appmod.STATE["forgotten"])
 
     projmod.PROJ, projmod.ROOT = old_proj, old_root
     appmod.STATE.update(project=None, analysis=None, plan=None, forgotten=set())

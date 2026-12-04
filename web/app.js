@@ -1,7 +1,7 @@
 'use strict';
 
 /* 脚本构建标记：排查「按钮在、点了没反应」时先确认浏览器加载的是不是这一版 */
-window.__APP_BUILD__ = '2026-12-04.2';
+window.__APP_BUILD__ = '2026-12-04.3';
 
 /* 半新半旧的页面（新 app.js 配旧缓存 HTML，或反过来）会缺元素。
    以前第一处 $('#缺的').onclick = … 就抛 TypeError，整段脚本当场中断，
@@ -3049,6 +3049,14 @@ $('#target').oninput = (e) => {
   $('#tgVal').textContent = (S.target / 60).toFixed(1) + ' 分钟';
 };
 $('#target').onchange = () => makePlan();
+// 快捷档位：拖到 15 分钟不再是"只有滑块能到"，一排按钮直接把上限摆出来
+$$('[data-tgmin]').forEach((b) => {
+  b.onclick = () => {
+    $('#target').value = b.dataset.tgmin;
+    $('#target').dispatchEvent(new Event('input'));
+    $('#target').dispatchEvent(new Event('change'));
+  };
+});
 $('#endMode').onchange = (e) => {
   S.endMode = e.target.value;
   if (S.endMode === 'point' && !S.endhook) {
