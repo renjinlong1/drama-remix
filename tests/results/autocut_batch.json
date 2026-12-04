@@ -1,0 +1,87 @@
+{
+  "when": "2026-12-04 17:47:03",
+  "total": 16,
+  "failed": 0,
+  "checks": [
+    {
+      "name": "空方案列表 → 400",
+      "ok": true,
+      "detail": "400"
+    },
+    {
+      "name": "风格非法 → 400",
+      "ok": true,
+      "detail": "400"
+    },
+    {
+      "name": "时长越界 → 400",
+      "ok": true,
+      "detail": "400"
+    },
+    {
+      "name": "转场非法 → 400",
+      "ok": true,
+      "detail": "400"
+    },
+    {
+      "name": "超过 9 条 → 400",
+      "ok": true,
+      "detail": "400"
+    },
+    {
+      "name": "接口立即受理并返回方案数",
+      "ok": true,
+      "detail": "{'ok': True, 'total': 3, 'dir': 'C:\\\\Users\\\\ADMINI~1\\\\AppData\\\\Local\\\\Temp\\\\dc_ac_batch_yh0exnvq\\\\批量测试_20261204-174703', 'plans': [{'index': 1, 'name': '甜宠', 'topic': '', 'target': 60.0, 'style': 'tight', 'transition': 'auto', 'relax': False}, {'index': 2, 'name': '炸掉', 'topic': '', 'target': 45.0, 'style': 'calm', 'transition': 'auto', 'relax': False}, {'index': 3, 'name': '舒缓', 'topic': '', 'target': 90.0, 'style': 'calm', 'transition': 'soft', 'relax': False}]}"
+    },
+    {
+      "name": "任务整体不因单条失败而 error",
+      "ok": true,
+      "detail": "done"
+    },
+    {
+      "name": "成功 2 条 / 失败 1 条",
+      "ok": true,
+      "detail": "(2, 1)"
+    },
+    {
+      "name": "失败条目带方案名与原因",
+      "ok": true,
+      "detail": "[{'plan': 2, 'name': '炸掉', 'error': '模拟渲染前失败：素材不足'}]"
+    },
+    {
+      "name": "逐条状态可读",
+      "ok": true,
+      "detail": "{1: 'done', 2: 'error', 3: 'done'}"
+    },
+    {
+      "name": "失败条目写了错误文案",
+      "ok": true,
+      "detail": "模拟渲染前失败：素材不足"
+    },
+    {
+      "name": "文件名含序号 + 方案名",
+      "ok": true,
+      "detail": "['批量测试__01_甜宠.mp4', '批量测试__03_舒缓.mp4']"
+    },
+    {
+      "name": "每条结果回带自己的参数",
+      "ok": true,
+      "detail": "['批量测试__01_甜宠.mp4', '批量测试__03_舒缓.mp4']"
+    },
+    {
+      "name": "落盘文件与结果一致",
+      "ok": true,
+      "detail": "(['批量测试__01_甜宠.mp4', '批量测试__03_舒缓.mp4'], ['批量测试__01_甜宠.mp4', '批量测试__03_舒缓.mp4'])"
+    },
+    {
+      "name": "旧 /api/autocut/plan 仍可用",
+      "ok": true,
+      "detail": "方案已生成"
+    },
+    {
+      "name": "单方案结果仍写 STATE['autoplan']",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}

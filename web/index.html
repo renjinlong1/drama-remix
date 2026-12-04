@@ -254,6 +254,8 @@
         <div class="acstat" id="acStat">尚未识别：点右上「识别素材」做一次画面 + 声音深度识别。</div>
         <div class="actopics" id="acTopics"></div>
         <div class="acform">
+          <label class="lab">方案名 <span class="hint">可选，用于批量成片的文件名与回查</span></label>
+          <input id="acPlanName" class="input" placeholder="例：甜宠·快剪" spellcheck="false">
           <label class="lab">目标主题 <span class="hint">留空 = 按素材主导主题</span></label>
           <input id="acTopic" class="input" list="acTopicList" spellcheck="false"
                  placeholder="例：打脸、甜宠、身份反转、复仇；也可直接填台词里的词">
@@ -285,6 +287,18 @@
         <div class="acmetrics" id="acMetrics" hidden></div>
         <div class="aclist" id="acList"></div>
         <button type="button" class="btn wide primary" id="acRender" hidden>开始出片（自动混剪）</button>
+
+        <div class="acbatch" id="acBatchBox">
+          <div class="acplanhead">
+            <span>多方案批量 <b id="acPlanN">1</b> 条</span>
+            <button type="button" class="btn xs ghost" id="acAddPlan"
+              title="以当前表单参数为模板，追加一条独立配置的方案">＋ 添加方案</button>
+          </div>
+          <div class="hint">第 1 条用上方表单；下面每条独立配置、互不影响。批量时逐条生成并出片，单条失败不会中断其余各条。</div>
+          <div id="acPlans" class="acplans"></div>
+          <button type="button" class="btn wide" id="acBatch">批量出片</button>
+          <div id="acBatchList" class="acblist"></div>
+        </div>
       </div>
 
       <div class="cb scroll tabpane" id="paneHl" hidden>

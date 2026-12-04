@@ -1,7 +1,7 @@
 'use strict';
 
 /* 脚本构建标记：排查「按钮在、点了没反应」时先确认浏览器加载的是不是这一版 */
-window.__APP_BUILD__ = '2026-12-04.3';
+window.__APP_BUILD__ = '2026-12-04.4';
 
 /* 半新半旧的页面（新 app.js 配旧缓存 HTML，或反过来）会缺元素。
    以前第一处 $('#缺的').onclick = … 就抛 TypeError，整段脚本当场中断，
@@ -3828,6 +3828,168 @@ $('#acRender').onclick = async () => {
     toast(e.message, true);
   }
 };
+
+/* ── 多方案批量混剪 ────────────────────────────────────────────
+   第 1 条方案用上方表单；下面每条独立配置。批量时逐条「建方案 → 出片」，
+   任一条失败只影响它自己，其余照常跑完。 */
+S.acPlans = S.acPlans || [];
+
+const AC_STYLES = [['calm', '舒缓叙事'], ['steady', '均衡推进'],
+                   ['tight', '紧凑快剪'], ['burst', '高能爆发']];
+const AC_TRANS = [['auto', '自动（差异大才淡化）'], ['soft', '全部淡入淡出'],
+                  ['cut', '全部硬切']];
+
+function acOptsHtml(list, cur) {
+  return list.map(([v, l]) =>
+    '<option value="' + v + '"' + (v === cur ? ' selected' : '') + '>' + l + '</option>').join('');
+}
+
+function acPlansRender() {
+  const box = $('#acPlans');
+  if (!box) return;
+  box.innerHTML = S.acPlans.map((p, i) =>
+    '<div class="acprow" data-i="' + i + '">' +
+      '<input class="input acp-name" value="' + esc(p.name || '') + '" placeholder="方案名">' +
+      '<input class="input acp-topic" value="' + esc(p.topic || '') + '" placeholder="主题（可空）">' +
+      '<input class="input num acp-target" type="number" min="30" max="900" step="10" value="' +
+        (Number(p.target) || 180) + '">' +
+      '<select class="input acp-style">' + acOptsHtml(AC_STYLES, p.style) + '</select>' +
+      '<select class="input acp-trans">' + acOptsHtml(AC_TRANS, p.transition) + '</select>' +
+      '<label class="chk xs"><input type="checkbox" class="acp-relax"' +
+        (p.relax ? ' checked' : '') + '>放宽</label>' +
+      '<button type="button" class="btn xs ghost acp-del">删除</button>' +
+    '</div>').join('');
+  $('#acPlanN').textContent = String(S.acPlans.length + 1);
+}
+
+function acPlansBind() {
+  const box = $('#acPlans');
+  if (!box) return;
+  const pick = (e) => {
+    const row = e.target.closest('.acprow');
+    if (!row) return null;
+    const p = S.acPlans[Number(row.dataset.i)];
+    return p || null;
+  };
+  box.addEventListener('input', (e) => {
+    const p = pick(e); if (!p) return;
+    if (e.target.classList.contains('acp-name')) p.name = e.target.value;
+    else if (e.target.classList.contains('acp-topic')) p.topic = e.target.value;
+    else if (e.target.classList.contains('acp-target')) p.target = Number(e.target.value) || 180;
+    else if (e.target.classList.contains('acp-relax')) p.relax = e.target.checked;
+  });
+  box.addEventListener('change', (e) => {
+    const p = pick(e); if (!p) return;
+    if (e.target.classList.contains('acp-style')) p.style = e.target.value;
+    else if (e.target.classList.contains('acp-trans')) p.transition = e.target.value;
+    else if (e.target.classList.contains('acp-relax')) p.relax = e.target.checked;
+  });
+  box.addEventListener('click', (e) => {
+    const btn = e.target.closest('.acp-del');
+    if (!btn) return;
+    const row = btn.closest('.acprow');
+    S.acPlans.splice(Number(row.dataset.i), 1);
+    acPlansRender();
+  });
+}
+
+function acBasePlan() {
+  const topic = $('#acTopic').value.trim();
+  return {
+    name: ($('#acPlanName').value || '').trim() || (topic || '方案01'),
+    topic: topic,
+    target: Number($('#acTarget').value) || 180,
+    style: $('#acStyle').value,
+    transition: $('#acTrans').value,
+    relax: $('#acRelax').checked,
+  };
+}
+
+function acBatchRows(items) {
+  const box = $('#acBatchList');
+  if (!box) return;
+  box.innerHTML = items.map((it) => {
+    const st = it.state || 'pending';
+    const pct = st === 'done' ? 100 : (Number(it.pct) || 0);
+    const cls = st === 'done' ? 'ok' : (st === 'error' ? 'bad' : 'warn');
+    let tail;
+    if (st === 'done') {
+      tail = fmt(it.duration || 0) + ' · ' + Number(it.size_mb || 0).toFixed(1) + ' MB · ' +
+        String(it.out || '').split(/[\\/]/).pop();
+    } else if (st === 'error') {
+      tail = '失败：' + (it.error || '未知错误');
+    } else {
+      tail = (it.msg || '等待');
+    }
+    return '<div class="acbrow">' +
+      '<div class="acbname" title="' + esc(it.name) + '">' + it.index + '. ' + esc(it.name) + '</div>' +
+      '<div class="acbbar"><i style="width:' + pct + '%"></i></div>' +
+      '<div class="acbmsg ' + cls + '" title="' + esc(tail) + '">' + esc(tail) + '</div></div>';
+  }).join('');
+}
+
+function watchAcBatch() {
+  clearInterval(S.acTimer);
+  $('#globalbar').classList.add('on');
+  S.acTimer = setInterval(async () => {
+    let j;
+    try { j = await api('/api/job', undefined, 'GET'); } catch (e) { return; }
+    const pct = j.progress || 0;
+    $('#progBar').style.width = pct + '%';
+    $('#globalbar').style.width = pct + '%';
+    $('#pmsg').textContent = j.msg || '';
+    if (Array.isArray(j.items) && j.items.length) acBatchRows(j.items);
+    if (j.state !== 'done' && j.state !== 'error') return;
+    clearInterval(S.acTimer);
+    setTimeout(() => $('#globalbar').classList.remove('on'), 800);
+    $('#acBatch').disabled = false;
+    if (j.state === 'error') { toast(j.msg || '批量混剪失败', true); return; }
+    const r = j.result || {};
+    if (r.dir) showOutDir(r.dir);
+    toast('批量完成：成功 ' + (r.done || 0) + ' 条' +
+          (r.failed ? '，失败 ' + r.failed + ' 条（见下方红字）' : ''));
+  }, 500);
+}
+
+if ($('#acAddPlan')) {
+  acPlansBind();
+  acPlansRender();
+  $('#acAddPlan').onclick = () => {
+    if (S.acPlans.length >= 8) { toast('一次最多 9 条方案（含第 1 条）', true); return; }
+    S.acPlans.push({
+      name: '方案' + String(S.acPlans.length + 2).padStart(2, '0'),
+      topic: $('#acTopic').value.trim(),
+      target: Number($('#acTarget').value) || 180,
+      style: $('#acStyle').value,
+      transition: $('#acTrans').value,
+      relax: $('#acRelax').checked,
+    });
+    acPlansRender();
+  };
+  $('#acBatch').onclick = async () => {
+    if (!S.ready) { toast('先导入剧集', true); return; }
+    const plans = [acBasePlan()].concat(S.acPlans.map((p) => Object.assign({}, p)));
+    plans.forEach((p, i) => {
+      if (!p.name) p.name = '方案' + String(i + 1).padStart(2, '0');
+    });
+    const b = $('#acBatch');
+    b.disabled = true;
+    $('#acBatchList').innerHTML = '';
+    const base = Object.assign(packOpts(), {
+      logo: S.logo, logo_pos: $('#logoPos').value,
+      outdir: S.outdir, outdir_sub: !$('#bFlat').checked,
+      name_tpl: String(S.nameTpl || '').trim(),
+      title: ($('#title').value || S.name) + '_自动混剪',
+    });
+    try {
+      await apiStart('/api/autocut/batch', Object.assign({ plans: plans }, base), '多方案混剪');
+      watchAcBatch();
+    } catch (e) {
+      b.disabled = false;
+      toast(e.message, true);
+    }
+  };
+}
 
 window.addEventListener('resize', () => { resize(); draw(); });
 /* 只有整段脚本跑完、所有按钮都绑上，才标记为就绪；

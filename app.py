@@ -1122,6 +1122,34 @@ def multimodal_scan(body: dict = Body(default={})):
     return {"ok": True}
 
 
+AUTOCUT_MAX_PLANS = 9
+
+
+def _ac_plan_of(raw: dict, idx: int) -> dict:
+    """把前端提交的一条混剪方案归一成引擎参数；非法值直接 400，并指明是哪一条。
+
+    批量任务的参数校验放在起任务之前：一条方案写错就整批拒绝，
+    不会出现"跑完 3 条才发现第 4 条风格不存在"。
+    """
+    name = str(raw.get("name") or "").strip()[:24] or f"方案{idx:02d}"
+    try:
+        target = float(raw.get("target", 180))
+    except (TypeError, ValueError):
+        raise HTTPException(400, f"方案「{name}」的目标时长不是数字")
+    if target < 30 or target > 900:
+        raise HTTPException(400, f"方案「{name}」的目标时长请填 30-900 秒")
+    style = str(raw.get("style") or "steady")
+    if style not in autocutmod.STYLES:
+        raise HTTPException(400, f"方案「{name}」的节奏风格不支持：{style}")
+    trans = str(raw.get("transition") or "auto")
+    if trans not in ("auto", "soft", "cut"):
+        raise HTTPException(400, f"方案「{name}」的转场不支持：{trans}")
+    return {"index": idx, "name": name,
+            "topic": str(raw.get("topic") or "").strip()[:30],
+            "target": target, "style": style, "transition": trans,
+            "relax": bool(raw.get("relax", False))}
+
+
 @app.post("/api/autocut/plan")
 def autocut_plan(body: dict = Body(...)):
     """生成自动混剪方案；失败时返回结构化反馈（素材不足 / 主题冲突 / 节奏不匹配）。"""
@@ -1174,6 +1202,112 @@ def autocut_render(body: dict = Body(...)):
 
     _bg(work)
     return {"ok": True, "out": str(out), "dir": str(outdir)}
+
+
+@app.post("/api/autocut/batch")
+def autocut_batch(body: dict = Body(...)):
+    """多方案批量混剪：每条方案独立建方案、独立渲染，单条失败不影响其他条。
+
+    与单方案流程的关系：
+      · `/api/autocut/plan` + `/api/autocut/render` 保持原样（一条方案、可先看清单再出片）；
+      · 本接口把「建方案 → 出片」串成一次任务，方案参数各自独立，
+        结果按 `序号 + 方案名` 命名，便于回查是哪套参数产出的。
+    """
+    p, a = _cur_project()
+    if not p:
+        raise HTTPException(400, "还没有导入剧集")
+    raw = body.get("plans")
+    if not isinstance(raw, list) or not raw:
+        raise HTTPException(400, "至少配置一个混剪方案")
+    if len(raw) > AUTOCUT_MAX_PLANS:
+        raise HTTPException(400, f"一次最多 {AUTOCUT_MAX_PLANS} 个方案")
+    plans = [_ac_plan_of(x if isinstance(x, dict) else {}, i + 1)
+             for i, x in enumerate(raw)]
+    f = _mm_fused(p, a or {})
+    title = (body.get("title") or (p["name"] + "_自动混剪")).strip()
+    safe = _safe_name(title)
+    outdir = _out_dir(body, safe)
+    opts = _pack_opts(body, title)
+    tpl = _name_tpl(body)
+    namer = naming.Namer(outdir, tpl) if tpl else None
+
+    _job_start("autocut_batch")
+    with LOCK:
+        STATE["job"]["items"] = [{
+            "index": pl["index"], "name": pl["name"], "state": "pending",
+            "pct": 0, "msg": "等待", "out": "", "error": "",
+            "target": pl["target"], "style": pl["style"],
+        } for pl in plans]
+    n = len(plans)
+    _job_emit(0, f"共 {n} 条方案，逐条生成并出片", "plan")
+
+    def set_item(i: int, **kw):
+        with LOCK:
+            for it in (STATE["job"] or {}).get("items") or []:
+                if it.get("index") == i:
+                    it.update(kw)
+                    break
+
+    def work():
+        results, errors = [], []
+        for k, pl in enumerate(plans):
+            i, name = pl["index"], pl["name"]
+            base_pct = k / n * 100.0
+            set_item(i, state="building", msg="生成方案")
+            _job_emit(base_pct, f"方案{i}「{name}」· 生成混剪方案", "plan")
+            try:
+                r = autocutmod.build(
+                    p, f["units"], topic=pl["topic"], target=pl["target"],
+                    style=pl["style"], transition=pl["transition"],
+                    relax=pl["relax"])
+                plan = r.get("plan")
+                if not plan:
+                    fb = r.get("feedback") or {}
+                    raise RuntimeError(fb.get("msg") or "素材不足，无法生成方案")
+                segs = int((r.get("metrics") or {}).get("segments")
+                           or len(plan.get("segments") or []))
+                set_item(i, segments=segs, estimated=plan.get("estimated"))
+                # 文件名带「序号 + 方案名」，一串成片里能直接看出是哪套参数
+                tag = f"{i:02d}_{_safe_name(name)}"
+                if namer:
+                    base = namer.next()
+                    out = base.with_name(f"{base.stem}__{tag}{base.suffix}")
+                else:
+                    out = outdir / f"{safe}__{tag}.mp4"
+                    if out.exists():
+                        out = outdir / f"{safe}__{tag}_{random.randint(1, 999)}.mp4"
+                set_item(i, state="rendering", out=str(out), msg="渲染中")
+
+                def emit(pct: float, msg: str, _i=i, _name=name, _base=base_pct):
+                    _job_emit(_base + max(0.0, min(100.0, pct)) / 100.0 * (100.0 / n),
+                              f"方案{_i}「{_name}」· {msg}", "render")
+                    set_item(_i, pct=round(max(0.0, min(100.0, pct)), 1), msg=msg)
+
+                rr = rendermod.render(p, plan, str(out),
+                                      {**opts, "title": f"{title} · {name}"}, emit)
+                results.append({
+                    "plan": i, "name": name, "out": rr["video"], "file": out.name,
+                    "duration": rr.get("duration"), "size_mb": rr.get("size_mb"),
+                    "segments": segs, "target": pl["target"], "style": pl["style"],
+                    "topic": pl["topic"], "transition": pl["transition"],
+                    "relax": pl["relax"],
+                })
+                set_item(i, state="done", pct=100, msg="完成",
+                         duration=rr.get("duration"), size_mb=rr.get("size_mb"))
+                _job_emit((k + 1) / n * 100.0, f"方案{i}「{name}」· 完成", "render")
+            except Exception as e:  # noqa: BLE001 单条失败不能拖垮整批
+                msg = str(e)[:200]
+                errors.append({"plan": i, "name": name, "error": msg})
+                set_item(i, state="error", error=msg, msg="失败")
+                print(f"[autocut-batch] 方案{i}「{name}」失败：{msg}", flush=True)
+                _job_emit((k + 1) / n * 100.0,
+                          f"方案{i}「{name}」· 失败（继续下一条）", "render")
+        return {"total": n, "done": len(results), "failed": len(errors),
+                "results": results, "errors": errors,
+                "dir": str(outdir), "title": title}
+
+    _bg(work)
+    return {"ok": True, "total": n, "dir": str(outdir), "plans": plans}
 
 
 @app.post("/api/highlight/plan")
