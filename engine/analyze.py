@@ -1136,7 +1136,9 @@ def classify_candidate(c: dict, *, conflict_words: set, reveal_words: set,
     # 画面运动按本剧常态归一：vref 是该剧帧差的 P75，"2 倍常态"才算满格。
     # 没有 vref（直接调用分类函数）时退回旧的固定刻度，保持向后兼容。
     if v and vref > 0:
-        motion = _clamp01(v / (2.0 * vref))
+        # 分母不低于旧的 1.4：归一化只用来"压低高运动量的剧"（手持运镜多、
+        # 帧差普遍偏高），不能把本来就安静的剧放大——否则 energy 会凭空变多。
+        motion = _clamp01(v / max(1.4, 2.0 * vref))
     else:
         motion = _clamp01(v / 1.4 if v else burst / 2.5)
     audio = _clamp01(a / 1.4 if a else 0.0)
