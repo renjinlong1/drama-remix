@@ -712,3 +712,7 @@ body.haswarn .grid{height:calc(100vh - 102px)}
 .acbmsg.ok{color:#4fd08a}
 .acbmsg.bad{color:#ff6b6b}
 .acbmsg.warn{color:#ffb454}
+.acident{margin:6px 0 2px;font-size:10.5px;color:var(--mut)}
+.acident b{color:var(--hook)}
+.acident.bad b{color:#ff6b6b}
+.acident-why{margin-left:6px;border-bottom:1px dashed var(--line2);cursor:help}

@@ -1,0 +1,148 @@
+{
+  "when": "2026-12-04 18:06:11",
+  "ver": "planid-v1",
+  "total": 28,
+  "failed": 0,
+  "checks": [
+    {
+      "name": "顺剪判为普通剪辑",
+      "ok": true,
+      "detail": "{'kind': 'linear', 'label': '普通剪辑', 'confidence': 0.85, 'reasons': [{'code': 'long_takes', 'weight': 0.85, 'text': '平均段长 96.7 秒、8 秒内短段仅 0%，100% 的接缝首尾相接，是连续顺剪'}]}"
+    },
+    {
+      "name": "顺剪置信度 ≥0.7",
+      "ok": true,
+      "detail": "0.85"
+    },
+    {
+      "name": "顺剪主标签为「普通剪辑」",
+      "ok": true,
+      "detail": "普通剪辑"
+    },
+    {
+      "name": "顺剪写出连续顺接依据",
+      "ok": true,
+      "detail": "[{'code': 'long_takes', 'weight': 0.85, 'text': '平均段长 96.7 秒、8 秒内短段仅 0%，100% 的接缝首尾相接，是连续顺剪'}]"
+    },
+    {
+      "name": "段内秒写法同样判为普通剪辑",
+      "ok": true,
+      "detail": "linear"
+    },
+    {
+      "name": "集锦（长段 + 全跳切）不误判成混剪",
+      "ok": true,
+      "detail": "('linear', 15.0)"
+    },
+    {
+      "name": "集锦依据写的是段长",
+      "ok": true,
+      "detail": "[{'code': 'long_takes', 'weight': 0.65, 'text': '平均段长 15.0 秒、8 秒内短段仅 0%，属于集锦式取段而非碎切重组'}]"
+    },
+    {
+      "name": "碎切重组判为混剪",
+      "ok": true,
+      "detail": "{'kind': 'remix', 'label': '混剪方案', 'confidence': 0.929, 'reasons': [{'code': 'multi_episode', 'weight': 1.0, 'text': '跨 9 集取段'}, {'code': 'short_segments', 'weight': 1.0, 'text': '100% 的段不长于 8 秒'}, {'code': 'non_contiguous', 'weight': 1.0, 'text': '100% 的接缝是跳切（不接着上一段播）'}, {'code': 'brief', 'weight': 0.94, 'text': '平均段长 4.5 秒，属于碎切重组'}, {'code': 'multi_per_episode', 'weight': 0.67, 'text': '平均每集取 2.0 段'}, {'code': 'meta', 'weight': 1.0, 'text': '方案带主题/风格/转场、相关度评分字段（多信号挑选的痕迹）'}]}"
+    },
+    {
+      "name": "混剪置信度 ≥0.7",
+      "ok": true,
+      "detail": "0.929"
+    },
+    {
+      "name": "混剪依据含段长/每集多段/元数据",
+      "ok": true,
+      "detail": "['multi_episode', 'short_segments', 'non_contiguous', 'brief', 'multi_per_episode', 'meta']"
+    },
+    {
+      "name": "单段方案结构无法判断",
+      "ok": true,
+      "detail": "{'kind': 'unknown', 'label': '无法判断', 'confidence': 0.2, 'reasons': [{'code': 'too_few', 'weight': 1.0, 'text': '只有 1 段，结构上无法区分顺剪与混剪'}]}"
+    },
+    {
+      "name": "单段方案给低置信度并说明",
+      "ok": true,
+      "detail": "0.2"
+    },
+    {
+      "name": "空方案返回 ok=False",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "非方案对象返回 ok=False",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "非法段落被跳过而不是报错",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "与参照完全重合 = 重复",
+      "ok": true,
+      "detail": "{'kind': 'duplicate', 'label': '重复', 'confidence': 0.97, 'reasons': [{'code': 'duplicate', 'weight': 1.0, 'text': '与「上一批A」的覆盖区间重合 100%'}], 'duplicate_ratio': 1.0, 'ref': '上一批A'}"
+    },
+    {
+      "name": "重复时主标签覆盖为「重复内容」",
+      "ok": true,
+      "detail": "重复内容"
+    },
+    {
+      "name": "重复判定给出重合比例",
+      "ok": true,
+      "detail": "1.0"
+    },
+    {
+      "name": "覆盖一半左右 = 派生",
+      "ok": true,
+      "detail": "duplicate"
+    },
+    {
+      "name": "无重合 = 原创",
+      "ok": true,
+      "detail": "{'kind': 'original', 'label': '原创', 'confidence': 0.92, 'reasons': [{'code': 'original', 'weight': 1.0, 'text': '与参照方案最大重合 0%，选段基本不重复'}], 'duplicate_ratio': 0.0, 'ref': ''}"
+    },
+    {
+      "name": "原创方案出现在 badges 里",
+      "ok": true,
+      "detail": "['混剪方案', '原创方案']"
+    },
+    {
+      "name": "没有参照时不臆断原创性",
+      "ok": true,
+      "detail": "{'kind': 'unknown', 'label': '未知', 'confidence': 0.4, 'reasons': [{'code': 'no_refs', 'weight': 0.0, 'text': '没有参照方案，无法判断是否重复（不臆断）'}]}"
+    },
+    {
+      "name": "同输入两次结果一致",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "所有判定都带依据",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "接口按 source 识别当前方案",
+      "ok": true,
+      "detail": "混剪方案"
+    },
+    {
+      "name": "接口自动把其他方案当参照",
+      "ok": true,
+      "detail": "{'ok': True, 'ver': 'planid-v1', 'label': '混剪方案', 'confidence': 0.9, 'badges': ['混剪方案', '原创方案'], 'structure': {'kind': 'remix', 'label': '混剪方案', 'confidence': 0.929, 'reasons': [{'code': 'multi_episode', 'weight': 1.0, 'text': '跨 9 集取段'}, {'code': 'short_segments', 'weight': 1.0, 'text': '100% 的段不长于 8 秒'}, {'code': 'non_contiguous', 'weight': 1.0, 'text': '100% 的接缝是跳切（不接着上一段播）'}, {'code': 'brief', 'weight': 0.94, 'text': '平均段长 4.5 秒，属于碎切重组'}, {'code': 'multi_per_episode', 'weight': 0.67, 'text': '平均每集取 2.0 段'}, {'code': 'meta', 'weight': 1.0, 'text': '方案带主题/风格/转场、相关度评分字段（多信号挑选的痕迹）'}]}, 'originality': {'kind': 'original', 'label': '原创', 'confidence': 0.9, 'reasons': [{'code': 'original', 'weight': 0.901, 'text': '与参照方案最大重合 10%，选段基本不重复'}], 'duplicate_ratio': 0.099, 'ref': 'seq'}, 'features': {'valid': True, 'segments': 18, 'episodes': 9, 'ep_span': 9, 'total': 81.0, 'mean_dur': 4.5, 'median_dur': 4.5, 'short_ratio': 1.0, 'contig_ratio': 0.0, 'seams': 17, 'segs_per_ep': 2.0, 'max_per_ep': 2, 'coverage_density': 0.1, 'order_violation': 0, 'style_meta': 1.0, 'relevance_meta': 1.0, 'fade': 0.0}, 'scope': '按方案结构识别；不含成片画面/音频指纹比对', 'source': 'auto', 'refs': ['seq', 'hl']}"
+    },
+    {
+      "name": "接口接受内联方案",
+      "ok": true,
+      "detail": "普通剪辑"
+    },
+    {
+      "name": "非法 source → 400",
+      "ok": true,
+      "detail": "400"
+    }
+  ]
+}

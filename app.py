@@ -30,6 +30,7 @@ from engine import analyze as analyzemod
 from engine import autocut as autocutmod
 from engine import ffmpegx, hlcut, hwaccel, multimodal as mmmod, naming, ocrsubs, pack
 from engine import plan as planmod
+from engine import planid as planidmod
 from engine import project as projmod
 from engine import render as rendermod
 from engine import subs, vision
@@ -1308,6 +1309,35 @@ def autocut_batch(body: dict = Body(...)):
 
     _bg(work)
     return {"ok": True, "total": n, "dir": str(outdir), "plans": plans}
+
+
+@app.post("/api/plan/identify")
+def plan_identify(body: dict = Body(default={})):
+    """识别一个方案：混剪 / 普通剪辑，以及与现有方案是否重复。
+
+    `plan` 直接给方案体；或传 `source=auto|seq|hl` 识别当前已生成的那一个。
+    不传 refs 时，自动拿另外两类当前方案做参照（重复判定需要参照才有意义）。
+    """
+    src = str(body.get("source") or "").strip().lower()
+    with LOCK:
+        p = STATE.get("project")
+        raw = body.get("plan")
+        cur = {"auto": STATE.get("autoplan"), "seq": STATE.get("plan"),
+               "hl": STATE.get("hlplan")}
+    if raw is None:
+        if src not in cur:
+            raise HTTPException(400, "请传入 plan，或指定 source=auto|seq|hl")
+        raw = cur.get(src)
+        if not raw:
+            raise HTTPException(400, "当前没有可识别的方案，先生成一次")
+    refs = body.get("refs")
+    if not isinstance(refs, list):
+        refs = [{"name": n, "segments": (x or {}).get("segments") or []}
+                for n, x in cur.items() if x and x is not raw]
+    r = planidmod.identify(raw, refs=refs, project=p)
+    r["source"] = src or "inline"
+    r["refs"] = [str(x.get("name")) for x in refs]
+    return r
 
 
 @app.post("/api/highlight/plan")

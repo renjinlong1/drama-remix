@@ -1,7 +1,7 @@
 'use strict';
 
 /* 脚本构建标记：排查「按钮在、点了没反应」时先确认浏览器加载的是不是这一版 */
-window.__APP_BUILD__ = '2026-12-04.4';
+window.__APP_BUILD__ = '2026-12-04.5';
 
 /* 半新半旧的页面（新 app.js 配旧缓存 HTML，或反过来）会缺元素。
    以前第一处 $('#缺的').onclick = … 就抛 TypeError，整段脚本当场中断，
@@ -3787,7 +3787,7 @@ $('#acPlan').onclick = async () => {
     acFeedback(r.feedback);
     S.auto.plan = r.plan || null;
     $('#acRender').hidden = !r.plan;
-    if (r.plan) { acMetrics(r.metrics); acPlanView(r.plan); syncTabDots(); }
+    if (r.plan) { acMetrics(r.metrics); acPlanView(r.plan); syncTabDots(); acIdentify('auto'); }
     else { $('#acMetrics').hidden = true; $('#acList').innerHTML = ''; }
     toast(r.feedback.title, !r.feedback.ok);
   } catch (e) {
@@ -3796,6 +3796,25 @@ $('#acPlan').onclick = async () => {
     b.disabled = false;
   }
 };
+async function acIdentify(source) {
+  const el = $('#acIdent');
+  if (!el) return;
+  try {
+    const r = await api('/api/plan/identify', { source: source });
+    if (!r || !r.ok) { el.hidden = true; return; }
+    const why = (r.structure.reasons || []).map((x) => x.text).join('；');
+    const badges = (r.badges || []).join(' / ');
+    el.hidden = false;
+    el.className = 'acident' + (r.label === '重复内容' ? ' bad' : '');
+    el.innerHTML = '<b>' + esc(r.label) + '</b> · 置信度 ' +
+      Math.round(Number(r.confidence || 0) * 100) + '%' +
+      (badges ? ' · ' + esc(badges) : '') +
+      '<span class="acident-why" title="' + esc(why) + '">判定依据</span>';
+  } catch (e) {
+    el.hidden = true;
+  }
+}
+
 $('#acRender').onclick = async () => {
   if (!S.auto.plan) { toast('先生成混剪方案', true); return; }
   const b = $('#acRender');
