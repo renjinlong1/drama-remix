@@ -79,6 +79,10 @@
       <div class="cb nopad">
         <div class="recents" id="recents"><div class="empty">暂无</div></div>
       </div>
+      <div class="cb nopad" id="deletedBox" hidden>
+        <div class="delhead">已删除（30 天内可撤销）</div>
+        <div class="recents" id="deleted"></div>
+      </div>
     </section>
   </aside>
 
@@ -224,6 +228,7 @@
         <div class="kv"><span>占原片</span><b id="keepRatio">—</b></div>
         <div class="kv"><span>片段数</span><b id="segCount">—</b></div>
         <div class="kv" id="tailCutRow" hidden><span>去尾帧</span><b id="tailCutVal">—</b></div>
+        <div class="kv" id="durNoteRow" hidden><span>目标 → 预计</span><b id="durNoteVal">—</b></div>
         <div class="bar"><i id="keepBar"></i></div>
       </div>
 

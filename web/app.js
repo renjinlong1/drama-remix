@@ -1,7 +1,7 @@
 'use strict';
 
 /* 脚本构建标记：排查「按钮在、点了没反应」时先确认浏览器加载的是不是这一版 */
-window.__APP_BUILD__ = '2026-12-04.5';
+window.__APP_BUILD__ = '2026-12-08.1';
 
 /* 半新半旧的页面（新 app.js 配旧缓存 HTML，或反过来）会缺元素。
    以前第一处 $('#缺的').onclick = … 就抛 TypeError，整段脚本当场中断，
@@ -427,6 +427,21 @@ function renderStats() {
     $('#planEnd').style.color = pl.shortage ? '#ffb27a' : '';
     $('#planEnd').title = pl.shortage ? '后面剩余剧情不够目标时长，已顺到剧终/末尾' : '';
     $('#keepBar').style.width = Math.min(100, pr * 100) + '%';
+    // 时长偏差说清楚：目标多少、预计多少、差在哪（去尾帧 / 结尾取舍）
+    const dn = pl.duration_note;
+    const dRow = $('#durNoteRow');
+    if (dRow) {
+      if (dn && dn.target > 0) {
+        const tail = dn.tail_trim > 0 ? '，其中去尾帧 ' + dn.tail_trim.toFixed(1) + 's' : '';
+        $('#durNoteVal').textContent = fmt(dn.target) + ' → ' + fmt(dn.estimated) +
+          '（' + (dn.gap >= 0 ? '+' : '') + dn.gap.toFixed(1) + 's' + tail + '）';
+        $('#durNoteVal').title = '结尾只能在目标 +3% / -15% 内挑没讲完的卡点，' +
+          '超出这个范围会换一个弱一点的悬念点，所以成片不一定正好等于目标。';
+        dRow.hidden = false;
+      } else {
+        dRow.hidden = true;
+      }
+    }
     const tcuts = pl.tail_cuts || [];
     const tRow = $('#tailCutRow');
     if (tRow) {
@@ -447,6 +462,7 @@ function renderStats() {
     const kb = $('#keepBar'); if (kb) kb.style.width = '0%';
     const pe = $('#planEnd'); if (pe) pe.style.color = '';
     const tr = $('#tailCutRow'); if (tr) tr.hidden = true;
+    const dr = $('#durNoteRow'); if (dr) dr.hidden = true;
   }
 }
 
@@ -3587,6 +3603,39 @@ function forgetRecentLocal(name, folder) {
     });
   } catch (err) { /* 隐私模式忽略 */ }
 }
+/* 已删除项目：30 天内可一键撤销（归档里连动作缓存一起存着，恢复是秒级的） */
+async function renderDeleted() {
+  const box = $('#deleted');
+  const wrap = $('#deletedBox');
+  if (!box || !wrap) return;
+  let items = [];
+  try {
+    const r = await api('/api/projects/deleted', undefined, 'GET');
+    items = r.items || [];
+  } catch (e) { return; }
+  wrap.hidden = !items.length;
+  if (!items.length) { box.innerHTML = ''; return; }
+  box.innerHTML = items.slice(0, 8).map((d) =>
+    '<div class="rec del" data-f="' + esc(d.file) + '">' +
+      '<b>' + esc(d.name) + '</b>' +
+      '<span>' + esc(d.when) + ' 删除 · ' + d.episodes + ' 集' +
+        (d.folder_ok ? '' : ' · 原片已不在本机') + '</span>' +
+      '<button class="recres" title="恢复这个项目">恢复</button>' +
+    '</div>').join('');
+  $$('#deleted .recres').forEach((btn) => {
+    btn.onclick = async (e) => {
+      e.stopPropagation();
+      const row = btn.closest('.rec');
+      try {
+        const r = await api('/api/project/restore', { file: row.dataset.f });
+        toast('已恢复：' + r.name + (r.act_restored ? '' : '（动作点需重新扫描）'));
+        renderRecents();
+        renderDeleted();
+      } catch (err) { toast(err.message, true); }
+    };
+  });
+}
+
 async function renderRecents(list) {
   const box = $('#recents');
   if (!list) {
@@ -3646,7 +3695,8 @@ async function renderRecents(list) {
         S.scanPending = false;
         $('#btnScan').disabled = false;
         impHide();
-        toast('已删除项目：' + r.name);
+        toast('已删除项目：' + r.name + '（30 天内可在左下「已删除」里撤销）');
+        renderDeleted();
         if (r.current) { location.reload(); return; }
         renderRecents();
       } catch (err) { toast(err.message, true); }
@@ -4011,6 +4061,7 @@ if ($('#acAddPlan')) {
 }
 
 window.addEventListener('resize', () => { resize(); draw(); });
+renderDeleted();          // 启动时拉一次可撤销列表（没有就整块隐藏）
 /* 只有整段脚本跑完、所有按钮都绑上，才标记为就绪；
    index.html 的兜底脚本靠这个标记判断要不要接管关键按钮。 */
 window.__APP_READY__ = true;

@@ -556,6 +556,24 @@ def delete_project(body: dict = Body(...)):
             "current": is_cur, "removed": len(removed)}
 
 
+@app.get("/api/projects/deleted")
+def projects_deleted():
+    """可撤销的已删除项目（最近 30 天 / 最多 50 份），给界面「撤销删除」用。"""
+    return {"ok": True, "items": projmod.list_deleted()}
+
+
+@app.post("/api/project/restore")
+def project_restore(body: dict = Body(...)):
+    """把归档的项目放回最近项目；动作缓存能一起放就一起放。"""
+    r = projmod.restore_deleted(str(body.get("file") or ""))
+    if not r.get("ok"):
+        raise HTTPException(400, r.get("error") or "恢复失败")
+    with LOCK:
+        # 撤销墓碑：否则后台扫描收尾时会认为它"已被删除"而不写回
+        STATE["forgotten"].discard(projmod._safe_name(r["name"]))
+    return r
+
+
 @app.post("/api/projects/purge_missing")
 def purge_missing():
     """一键清掉源视频不在这台电脑上的项目（换电脑后收拾旧存档用）。"""

@@ -178,11 +178,49 @@ def test_structure_and_tail_frame() -> None:
     ck("结尾理由只描述正片卡点", "尾帧" not in (pl.get("end_reason") or ""), pl.get("end_reason"))
 
 
+def _grid(n: int = 20) -> list[dict]:
+    """一集里 20 拍（每 6 秒一拍），方便把指定拍放到指定秒数。"""
+    return tidy([beat(1, i * 6.0, "我们继续处理这件事。") for i in range(n)])
+
+
+def test_hard_bounds() -> None:
+    print("\n[H] 硬边界：悬念不能把成片拖出 +3% / 少 15%")
+    # 上界：最强的悬念点在 +9%（超出 +3%），边界内另有一条较弱的悬念
+    p = project(1, 120.0)
+    b = _grid()
+    b[9] = beat(1, 54.0, "难道你早就知道这件事？", score=3.2)       # g1 59.5，在界内
+    b[10] = beat(1, 60.0, "你到底是谁？你为什么要骗我？", score=3.8)  # g1 65.5，超界
+    b = tidy(b)
+    pl = P.build(p, b, target=60.0)
+    end = pl["end"]
+    ck("不选超界的最强悬念", end["g1"] <= 60.0 * (1 + P.END_MAX_OVER) + 0.01,
+       (end["g1"], 60.0 * (1 + P.END_MAX_OVER)))
+    ck("仍停在悬念句上", "悬念" in (pl.get("end_reason") or ""), pl.get("end_reason"))
+
+    # 下界：最强的悬念点在 -31%（超出 -15%），边界内只有普通剧情点
+    p2 = project(1, 120.0)
+    b2 = _grid()
+    b2[6] = beat(1, 36.0, "你到底是谁？你为什么要骗我？", score=3.8)   # g1 41.5，超下界
+    b2 = tidy(b2)
+    pl2 = P.build(p2, b2, target=60.0)
+    end2 = pl2["end"]
+    ck("不选短于下界的悬念", end2["g1"] >= 60.0 * (1 - P.END_MIN_UNDER) - 0.01,
+       (end2["g1"], 60.0 * (1 - P.END_MIN_UNDER)))
+
+    note = pl.get("duration_note") or {}
+    ck("方案写明目标/预计/偏差", {"target", "estimated", "gap", "tail_trim"} <= set(note),
+       note)
+    ck("偏差 = 预计 - 目标",
+       abs(note.get("gap", 0) - (note.get("estimated", 0) - note.get("target", 0))) < 0.2,
+       note)
+
+
 def main() -> int:
     RESULTS.mkdir(parents=True, exist_ok=True)
     for fn in (test_question_over_closure, test_reveal_before_reveal,
                test_ep_end_closure_not_forced, test_explicit_point,
-               test_no_fake_hook, test_reproducible, test_structure_and_tail_frame):
+               test_no_fake_hook, test_reproducible, test_structure_and_tail_frame,
+               test_hard_bounds):
         try:
             fn()
         except Exception as e:  # noqa: BLE001

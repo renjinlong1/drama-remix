@@ -24,31 +24,110 @@ def _safe_name(name: str) -> str:
 
 
 DELETED_DIR = "_deleted"     # 删项目前留副本，放在 projects 子目录里（recent 只扫 *.json）
-DELETED_KEEP = 20            # 只留最近 20 份，别把磁盘当回收站
+DELETED_KEEP = 50            # 归档最多留 50 份
+DELETED_DAYS = 30            # 归档最多留 30 天（先到先清，别把磁盘当回收站）
 
 
-def _archive(path: Path) -> None:
-    """把即将删除的项目存档复制一份到 projects/_deleted/。
+def _archive(path: Path, dst_name: str | None = None) -> None:
+    """把即将删除的文件复制一份到 projects/_deleted/。
 
     复制而不是移动：调用方仍然按原路径 unlink，行为不变。归档失败一律忽略
     （磁盘满 / 权限问题不能反过来让删除失败）。
+    dst_name 用于让「项目存档」和「动作缓存」成对：两者用同一个时间戳，
+    撤销时才能把缓存一起放回去。
     """
     try:
         if not path.is_file():
             return
         d = PROJ / DELETED_DIR
         d.mkdir(parents=True, exist_ok=True)
-        dst = d / f"{path.stem}_{time.strftime('%Y%m%d-%H%M%S')}.json"
+        dst = d / (dst_name or f"{path.stem}_{time.strftime('%Y%m%d-%H%M%S')}.json")
         n = 1
         while dst.exists():          # 同一秒删两个同名项目
             n += 1
-            dst = d / f"{path.stem}_{time.strftime('%Y%m%d-%H%M%S')}_{n}.json"
+            dst = d / f"{dst.stem}_{n}.json"
         shutil.copyfile(path, dst)
-        olds = sorted(d.glob("*.json"), key=lambda x: x.stat().st_mtime)
-        for f in olds[:-DELETED_KEEP]:
-            f.unlink(missing_ok=True)
+        _prune_deleted(d)
     except Exception:       # noqa: BLE001 归档只是兜底，不能影响正常删除
         pass
+
+
+def _prune_deleted(d: Path) -> None:
+    """归档保留 30 天、最多 50 份，先到先清。
+
+    只按 20 份清会在频繁换剧时把昨天误删的那份挤掉；30 天 + 50 份
+    相当于「近一个月的删除都能撤销」，体积只有几 MB。
+    """
+    now = time.time()
+    files = sorted(d.glob("*.json"), key=lambda x: x.stat().st_mtime)
+    stale = [f for f in files if now - f.stat().st_mtime > DELETED_DAYS * 86400]
+    for f in stale:
+        f.unlink(missing_ok=True)
+    rest = [f for f in files if f not in stale]
+    for f in rest[:-DELETED_KEEP]:
+        f.unlink(missing_ok=True)
+
+
+def list_deleted() -> list[dict]:
+    """可撤销的已删除项目（不含动作缓存那一半）。"""
+    d = PROJ / DELETED_DIR
+    if not d.is_dir():
+        return []
+    out: list[dict] = []
+    for f in sorted(d.glob("*.json"), key=lambda x: -x.stat().st_mtime):
+        if f.name.endswith(".act.json"):
+            continue
+        try:
+            data = json.loads(f.read_text(encoding="utf-8"))
+        except Exception:  # noqa: BLE001 归档坏了就不列，别让列表报错
+            continue
+        out.append({
+            "file": f.name,
+            "name": str(data.get("name") or f.stem),
+            "episodes": len(data.get("episodes") or []),
+            "folder": str(data.get("folder") or ""),
+            "folder_ok": _folder_state(data) == "ok",
+            "when": time.strftime("%Y-%m-%d %H:%M",
+                                  time.localtime(f.stat().st_mtime)),
+            "has_act": (d / f"{f.stem}.act.json").is_file(),
+        })
+    return out
+
+
+def restore_deleted(file: str) -> dict:
+    """把归档的项目放回 projects/，动作缓存能一起放就一起放。"""
+    d = PROJ / DELETED_DIR
+    src = d / Path(str(file or "")).name
+    if not src.is_file() or src.name.endswith(".act.json"):
+        return {"ok": False, "error": "归档不存在"}
+    try:
+        data = json.loads(src.read_text(encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        return {"ok": False, "error": "归档已损坏，无法恢复"}
+    name = str(data.get("name") or src.stem)
+    dst = PROJ / f"{_safe_name(name)}.json"
+    if dst.exists():
+        return {"ok": False, "error": "同名项目已存在，先删掉或改名再恢复"}
+    try:
+        PROJ.mkdir(exist_ok=True)
+        shutil.copyfile(src, dst)
+    except OSError as e:
+        return {"ok": False, "error": f"写入失败：{e}"}
+    act_ok = False
+    act = d / f"{src.stem}.act.json"
+    if act.is_file():
+        try:
+            from . import vision as visionmod
+            target = visionmod.cache_file({"name": name,
+                                           "folder": data.get("folder") or ""}, ROOT)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(act, target)
+            act_ok = True
+        except Exception:  # noqa: BLE001 缓存放不回去只影响重扫时间，不影响恢复
+            act_ok = False
+    _RECENT_CACHE.update(key=None, items=[])
+    return {"ok": True, "name": name, "path": str(dst), "act_restored": act_ok,
+            "folder_ok": _folder_state(data) == "ok"}
 
 
 def _cached_ocr_srt(name: str, idx: int) -> Path | None:
@@ -376,7 +455,17 @@ def forget(name: str, folder: str = "") -> list[str]:
                 folder = str(json.loads(jf.read_text(encoding="utf-8")).get("folder") or "")
         except Exception:  # noqa: BLE001 存档坏了也继续清能清的
             folder = ""
-    _archive(PROJ / f"{safe}.json")
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    _archive(PROJ / f"{safe}.json", f"{safe}_{stamp}.json")
+    try:        # 动作缓存一起归档，撤销时才能秒级恢复（否则要重扫几分钟）
+        from . import vision as visionmod
+        for cp in (visionmod.cache_file({"name": name, "folder": folder}, ROOT),
+                   visionmod.cache_path(visionmod._safe_file(name), ROOT)):
+            if cp.is_file():
+                _archive(cp, f"{safe}_{stamp}.act.json")
+                break
+    except Exception:  # noqa: BLE001 归档失败不影响删除
+        pass
     for p in (PROJ / f"{safe}.json", PROJ / f"{safe}.json.bak",
               ROOT / "data" / "multimodal" / f"{safe}.json"):
         try:

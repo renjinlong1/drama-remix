@@ -716,3 +716,10 @@ body.haswarn .grid{height:calc(100vh - 102px)}
 .acident b{color:var(--hook)}
 .acident.bad b{color:#ff6b6b}
 .acident-why{margin-left:6px;border-bottom:1px dashed var(--line2);cursor:help}
+
+/* ── 已删除（可撤销） ── */
+.delhead{font-size:10.5px;color:var(--mut);padding:6px 10px 2px}
+.rec.del{opacity:.85}
+.rec.del .recres{margin-left:auto;border:1px solid var(--line2);background:transparent;
+  color:var(--hook);border-radius:6px;font-size:10.5px;padding:2px 8px;cursor:pointer}
+.rec.del .recres:hover{border-color:var(--hook)}

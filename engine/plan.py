@@ -30,6 +30,15 @@ from . import tailcard
 from . import project as proj_mod
 
 MIN_TAIL = 8.0      # 结尾最少这么长，太短就是"刚开头就结束"
+
+# 结尾落点的**硬边界**：超出就不考虑，宁可换一个弱一点的悬念点。
+#   · 上界只留 3%：成片时长是平台硬约束（15 分钟上限尤其明显），
+#     悬念不能成为超时的理由；
+#   · 下界 15%：明显短于目标，观众会觉得"这就完了？"，内容不够。
+# 边界内仍然**悬念优先**——时长贴合只是及格线，留扣才是留人的关键。
+END_MAX_OVER = 0.03
+END_MIN_UNDER = 0.15
+HOOK_MIN = 1.5
 MIN_BLOCK = 0.35    # 小于这个长度的碎块直接丢掉
 
 # 收束 / 完结信号：停在这些句子上，观众会觉得"故事已经讲完了"，不再想追。
@@ -284,6 +293,12 @@ def _open_loop(b: dict, next_b: dict | None) -> tuple[float, list[str], str, boo
 
 
 
+def _in_bounds(elapsed: float, body_budget: float) -> bool:
+    """结尾落点是否在硬边界内（+3% / -15%）。"""
+    over = elapsed - body_budget
+    return (-body_budget * END_MIN_UNDER <= over <= body_budget * END_MAX_OVER)
+
+
 def _end_candidates(proj: dict, beats: list[dict], base: float,
                     t0: float, body_budget: float) -> list[dict]:
     """在"时长差不多够了"的位置附近，给每个可能的结束点打分。
@@ -355,8 +370,7 @@ def _end_candidates(proj: dict, beats: list[dict], base: float,
         if open_score >= 3.0:
             hook_bonus += 0.6
         score = open_score + hook_bonus + bonus + fit + more + content
-        hook_ok = bool(open_score >= 1.5
-                       and abs(elapsed - body_budget) <= max(12.0, body_budget * 0.12))
+        hook_ok = bool(open_score >= HOOK_MIN and _in_bounds(elapsed, body_budget))
         raw.append({
             "g0": round(tail[0]["g0"], 3), "g1": round(g1, 3), "ep": b["ep"],
             "score": round(score, 2), "open": round(open_score, 2),
@@ -575,24 +589,27 @@ def _decide_end(proj: dict, beats: list[dict], base: float, t0: float,
 
     if not cands:
         return t0, "按目标时长收尾", [], False
-    # 两层选择：目标 ±12% 内如果有真悬念（open≥1.5），优先它；
-    # 没有才按总分选最贴合的自然剧情点，避免为了卡准时长落回普通收束。
+    # 硬边界内悬念优先：边界内有真悬念（open≥1.5）就取最强的那一个；
+    # 边界内没有真悬念才按总分取最贴合的自然剧情点，避免为了卡准时长落回普通收束；
+    # 连边界内的点都没有（素材不够）才退回全局最优，保证总能出片。
     hooks = [c for c in cands if c.get("hook_ok")]
-    first = (max(hooks, key=lambda c: (float(c.get("open") or 0.0),
-                                       float(c.get("score") or 0.0)))
-             if hooks else cands[0])
+    if hooks:
+        first = max(hooks, key=lambda c: (float(c.get("open") or 0.0),
+                                         float(c.get("score") or 0.0)))
+    else:
+        bounded = [c for c in cands if _in_bounds(c["elapsed"], body_budget)]
+        first = bounded[0] if bounded else cands[0]
     if pick_idx > 0 and len(cands) > 1:
-        # 轮换到第 pick_idx 优的"替代结尾"，但替代者也得贴着目标时长——
+        # 轮换到第 pick_idx 优的"替代结尾"，但替代者同样不能出硬边界——
         # 否则第 4 条会轮到一个 190s 的结尾，目标 150s 直接超 27%
         rest = [c for c in cands if c is not first]
-        dev_cap = max(12.0, body_budget * 0.12)
-        alts = [c for c in rest if abs(c["elapsed"] - body_budget) <= dev_cap]
+        alts = [c for c in rest if _in_bounds(c["elapsed"], body_budget)]
         if not alts:
-            # 一个贴合的替代都没有：挑偏差最小的两个替代，别硬上离谱的
+            # 一个合规的替代都没有：挑偏差最小的两个替代，别硬上离谱的
             alts = sorted(rest, key=lambda c: abs(c["elapsed"] - body_budget))[:2]
         pick = alts[(pick_idx - 1) % len(alts)]
     else:
-        pick = first        # 标准方案：有真悬念优先悬念，否则最优自然点
+        pick = first        # 标准方案：边界内悬念优先，否则最优自然点
     return pick["g1"], pick["reason"], cands, False
 
 
@@ -663,6 +680,14 @@ def _finalize(proj: dict, hook_seg: dict | None, segs: list[dict],
         "tail_mode": meta.get("tail_mode", "auto"),
         "tail_cuts": meta.get("tail_cuts", []),
         "tail_total": round(sum(c["sec"] for c in meta.get("tail_cuts", [])), 2),
+        # 时长偏差的构成：用户最常问"我要 15 分钟怎么只有 14:38"，
+        # 把「目标 / 预计成片 / 差多少 / 差在哪」一次说清。
+        "duration_note": {
+            "target": round(float(meta.get("target") or 0.0), 1),
+            "estimated": round(float(est), 1),
+            "gap": round(float(est) - float(meta.get("target") or 0.0), 1),
+            "tail_trim": round(sum(c["sec"] for c in meta.get("tail_cuts", [])), 2),
+        },
     }
 
 
