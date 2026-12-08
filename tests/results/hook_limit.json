@@ -58,7 +58,7 @@
     {
       "name": "analyze hook_limit=30 生效",
       "ok": true,
-      "detail": "30"
+      "detail": "27"
     },
     {
       "name": "analyze 返回上限字段",
@@ -68,7 +68,7 @@
     {
       "name": "hook_meta 带上限",
       "ok": true,
-      "detail": "{'front_eps': 15, 'front_count': 23, 'eps': 20, 'boost': 1.2, 'limit': 30, 'scorer': 'tension-v4', 'type_thresholds': {'energy': 0.55, 'action': 0.42, 'dialog': 0.35, 'reveal': 0.34, 'intimacy': 0.5, 'suspense': 0.34, 'tension': 0.36, 'performance': 0.38}}"
+      "detail": "{'front_eps': 15, 'front_count': 20, 'eps': 20, 'boost': 1.2, 'limit': 30, 'scorer': 'tension-v4', 'type_thresholds': {'energy': 0.55, 'action': 0.42, 'dialog': 0.35, 'reveal': 0.34, 'intimacy': 0.5, 'suspense': 0.34, 'tension': 0.36, 'performance': 0.38}}"
     },
     {
       "name": "下限钳到 10",
@@ -88,7 +88,7 @@
     {
       "name": "项目上限限制候选数",
       "ok": true,
-      "detail": "30"
+      "detail": "27"
     },
     {
       "name": "重开项目按 hook_current_items 还原",
@@ -103,7 +103,7 @@
     {
       "name": "旧口径批次不再复用（按新规则重算）",
       "ok": true,
-      "detail": "30"
+      "detail": "27"
     },
     {
       "name": "第 1 批非空",
@@ -138,7 +138,7 @@
     {
       "name": "第 3 批非空",
       "ok": true,
-      "detail": "70"
+      "detail": "82"
     },
     {
       "name": "第 3 批与历史场景不重叠",
@@ -158,7 +158,7 @@
     {
       "name": "API 改上限 30 生效",
       "ok": true,
-      "detail": "(30, 30)"
+      "detail": "(30, 27)"
     },
     {
       "name": "改上限写入项目",

@@ -1518,6 +1518,37 @@ def ensure_front(picked: list[dict], cands: list[dict], goal: int,
     return picked
 
 
+def _cap_generic(picked: list[dict], cands: list[dict], goal: int,
+                 ratio: float = 0.25) -> list[dict]:
+    """过场（没有任何有效张力信号）最多占池子的 ratio，多出来的换成实质候选。
+
+    过场原本只是"把 100 个名额铺满"用的，但它们照样占着名额：
+    实测某部剧 100 条候选里 34 条是过场，尾部翻页全是没内容的对话。
+    池里还有没入选的实质候选时，把排名最靠后的过场换掉；池里没有就不硬换，
+    宁可少几条也不拿更弱的凑数。
+    """
+    cap = max(6, int(goal * ratio))
+    gen = [c for c in picked if c.get("generic")]
+    if len(gen) <= cap:
+        return picked
+    chosen = {id(c) for c in picked}
+    pool = sorted((c for c in cands if id(c) not in chosen and not c.get("generic")),
+                  key=lambda c: -c["rank_score"])
+    keep_gen = sorted(gen, key=lambda c: -c["rank_score"])[:cap]
+    rest = [c for c in picked if not c.get("generic")]
+    out = rest + keep_gen
+    need = len(gen) - cap
+    added = 0
+    for c in pool:
+        if added >= need:
+            break
+        if any(_overlap_near(c, p) for p in out):
+            continue
+        out.append(c)
+        added += 1
+    return out
+
+
 def interleave_types(picked: list[dict], window: int = 2) -> list[dict]:
     """展示顺序：整体按强度降序，但避免连续两条同类型。
 
@@ -2037,6 +2068,7 @@ def find_highlights(beats: list[dict], top_k: int = 100,
     # 张力类兜底必须放在最后一道：强情绪 / 强对峙的拍一条候选都没有时保送一条。
     # 放在配额 / 前段密度之前会被它们再挤掉（实测保送后仍被前段规则移除）。
     picked = _ensure_tension(picked, cands, beats, goal)
+    picked = _cap_generic(picked, cands, goal)
     picked = interleave_types(picked)                  # 最后按类型轮转，避免同类霸榜
     # 过场（无任何正向证据）统一沉到队尾：它们只是用来把候选池铺满的，
     # 不能因为窗口长、台词多就排在真钩子前面。
