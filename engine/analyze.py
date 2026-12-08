@@ -347,8 +347,13 @@ _EN_EMO = re.compile(
         "desperate", "hopeless", "can't live", "stay with me", "i can't",
         "afraid", "scared", "cry", "crying", "tears", "hate", "love",
         "regret", "sorry", "alone", "miss you", "hurt", "sad", "broken",
+        "you lied", "i trusted you", "you used me", "don't do this",
+        "i'm begging", "begging", "sobbing", "screaming", "devastated",
+        "crushed", "i'm broken", "stop lying", "how could you",
     }, key=len, reverse=True)) + r")(?![a-z])", re.I)
 _EN_EMO_STRONG = {"i beg you", "i beg", "please don't", "don't go", "don't leave me",
+                  "you lied", "i trusted you", "you used me", "don't do this",
+                  "i'm begging", "sobbing", "devastated", "crushed", "how could you",
                   "don't leave", "forgive me", "i'm sorry", "i am sorry",
                   "i hate you", "i love you", "i need you", "heartbroken",
                   "save me", "help me", "desperate", "hopeless", "can't live",
@@ -897,6 +902,10 @@ def find_visual_highlights(proj: dict, beats: list[dict], acts: list[dict] | Non
             if strength < min_score:
                 continue
             v = max(float(a.get("v", 0.0)) for a in cl)
+            # 只有声音、没有画面冲击的事件不是高能钩子：那多半是配乐 / 环境声里的
+            # 空镜。实测无台词候选里这类占大半，而且排序分不低，会挤掉有台词的钩子。
+            if v < VISUAL_MIN_V:
+                continue
             # 高能点必须落在片头：窗口起点贴着事件起点往前留 0.6 秒，往后取满 7 秒。
             # 不能像台词候选那样把事件摆在窗口正中，否则成片要空等三四秒才等到
             # 那一下，开头钩子就废了（叠加默认「开头入戏」提前 1 秒后约 1.6 秒入点）。
@@ -982,19 +991,19 @@ TYPE_KIND_ALIAS = {
     "performance": "剧情节点", "tension": "剧情节点",
 }
 # 稀缺度加成：新类型天然少见，给一点入池优势，但不改变展示分
-TYPE_BOOST = {"energy": 0.10, "performance": 0.08, "tension": 0.08,
+TYPE_BOOST = {"energy": 0.10, "performance": 0.12, "tension": 0.12,
               "action": 0.04, "suspense": 0.03, "reveal": 0.02,
               "intimacy": 0.06, "dialog": 0.0}
 
 # 每类的入池门槛（0~1，口径见 classify_candidate 的 strength 表）。
 # 张力类门槛偏高是刻意的：它们必须有正向证据，宁缺毋滥。
 TYPE_THRESH = {"energy": 0.55, "action": 0.42, "dialog": 0.35, "reveal": 0.34,
-               "intimacy": 0.50, "suspense": 0.34, "tension": 0.45,
-               "performance": 0.40}
+               "intimacy": 0.50, "suspense": 0.34, "tension": 0.36,
+               "performance": 0.38}
 
 # 识别口径版本号：改了词库 / 阈值 / 权重就往上加一位，
 # 存进 hook_meta，排查"同一条候选为什么和上次不一样"时能对上版本。
-HOOK_SCORER = "tension-v3"
+HOOK_SCORER = "tension-v4"
 
 
 _IDENT_PRE = re.compile(
@@ -1060,6 +1069,10 @@ FRONT_MIN_SHARE = 0.45   # 前 15 集至少占候选池的 45%
 
 def _clamp01(x: float) -> float:
     return round(min(1.0, max(0.0, float(x))), 3)
+
+
+# 无台词候选的画面冲击下限：低于它说明只有配乐在响，画面是空镜
+VISUAL_MIN_V = 0.30
 
 
 def _pct(values: list[float], q: float, default: float) -> float:
@@ -1322,6 +1335,10 @@ def classify_candidate(c: dict, *, conflict_words: set, reveal_words: set,
     rank *= 0.70 + 0.55 * confidence
     if generic:
         rank *= 0.72        # 过场只用来凑数，不能挤在真钩子前面
+    if not has_dialog:
+        # 没有台词的钩子开头第一帧信息量低（观众听不到任何内容），
+        # 与有台词的同类证据相比再让 15%。
+        rank *= 0.85
 
     why = _why_note(primary, strength[primary], emo=emo, turn=turn,
                     confront=confront, susp=susp_ctx, conflict=bool(conflict_hits),
@@ -1374,8 +1391,56 @@ def dedup_near(picked: list[dict], cands: list[dict], goal: int) -> list[dict]:
     return kept
 
 
+def _ensure_tension(picked: list[dict], cands: list[dict], beats: list[dict],
+                    goal: int, max_add: int = 4) -> list[dict]:
+    """强情绪 / 强对峙的拍如果一条候选都没覆盖到，保送一条。
+
+    这两类在真实剧里天然稀少（887 拍的剧只有 2 条高情绪拍），候选生成阶段
+    又要过时长、每集条数、去重三道关，很容易被分数更高的动作 / 台词冲突挤掉。
+    实测有 emo=0.9 的「I can't find you」整部剧一条候选都没生成——
+    后面再怎么调类型门槛也救不回来，所以在这里兜一次底。
+    只替换排序分最低的一条，并且要求新候选的分不低太多，避免把强钩子换走。
+    """
+    strong: list[tuple[float, dict]] = []
+    for b in beats:
+        txt = b.get("text") or ""
+        if not txt.strip():
+            continue
+        e, _ = _emotion_score(txt)
+        cf, _ = _confront_score(txt, [b], 0)
+        m = max(e, cf)
+        if m >= 0.80:
+            strong.append((m, b))
+    if not strong:
+        return picked
+    chosen = {id(c) for c in picked}
+    added = 0
+    for m, b in sorted(strong, key=lambda x: -x[0]):
+        if added >= max_add:
+            break
+        span = max(0.1, float(b["g1"]) - float(b["g0"]))
+        if any(c["ep"] == b["ep"]
+               and min(c["g1"], b["g1"]) - max(c["g0"], b["g0"]) > 0.4 * span
+               for c in picked):
+            continue                       # 已经有候选盖住这一拍
+        cand = next((c for c in sorted(cands, key=lambda x: -x["rank_score"])
+                     if c["ep"] == b["ep"] and abs(float(c["g0"]) - float(b["g0"])) < 1.5
+                     and id(c) not in chosen), None)
+        if cand is None:
+            continue
+        victim = min(picked, key=lambda p: p["rank_score"]) if picked else None
+        if victim is not None and cand["rank_score"] < victim["rank_score"] * 0.6:
+            continue                       # 新来的明显更弱：不值得为它换掉别人
+        if victim is not None:
+            picked.remove(victim)
+        picked.append(cand)
+        chosen.add(id(cand))
+        added += 1
+    return picked
+
+
 def cap_visual(picked: list[dict], cands: list[dict], goal: int,
-               reserve: int, ratio: float = 0.55) -> list[dict]:
+               reserve: int, ratio: float = 0.18) -> list[dict]:
     """给非对白候选设总量上限，保证对白型钩子不被整体挤掉（不退化约束）。
 
     只换出排序分最低的纯画面候选，补入不与现有片段近重复的对白候选。
@@ -1482,6 +1547,11 @@ def interleave_types(picked: list[dict], window: int = 2) -> list[dict]:
     return out
 
 
+# 这两类在真实剧里天然稀少（实测 887 拍只有 2 条高情绪拍），不给保底就会被
+# 动作 / 台词冲突按分数整体吃掉；配额只在池里真有合格候选时生效。
+QUOTA_MIN_BY_TYPE = {"tension": 3, "performance": 3}
+
+
 def apply_type_quotas(picked: list[dict], cands: list[dict], goal: int,
                       min_per_type: int = 1, max_per_type: int | None = None) -> list[dict]:
     """配额优先于纯分数：每类先保底 N 条、再限制上限，最后才比强度。
@@ -1549,8 +1619,9 @@ def apply_type_quotas(picked: list[dict], cands: list[dict], goal: int,
     for t in TYPE_ORDER:
         if t not in available:
             continue
-        for _ in range(min_per_type):
-            if sum(1 for p in picked if p.get("primary_type") == t) >= min_per_type:
+        need = max(min_per_type, QUOTA_MIN_BY_TYPE.get(t, 0))
+        for _ in range(need):
+            if sum(1 for p in picked if p.get("primary_type") == t) >= need:
                 break
             repl = pool(t=t)
             if repl is None:
@@ -1751,7 +1822,7 @@ def find_highlights(beats: list[dict], top_k: int = 100,
             # 密度加权：同样信息量，越短越紧
             score = (raw * (1.0 + min(0.5, 4.0 / max(1.0, dur))) * 0.95
                      + act_n * 2.2 + aud_n * 0.6 + susp * 0.35 + susp_ctx * 1.15
-                     + emo * 1.9 + turn * 1.1 + confront * 1.5
+                     + emo * 2.3 + turn * 1.4 + confront * 1.9
                      + punct * 0.6
                      + 1.1 * lead_bonus
                      + (0.8 if sigs["power"] else 0.0)
@@ -1963,6 +2034,9 @@ def find_highlights(beats: list[dict], top_k: int = 100,
     picked = ensure_front(picked, cands, goal,
                           max(1, int(round(goal * FRONT_MIN_SHARE))) if front_active else 0,
                           int(round(goal * FRONT_SHARE)) if front_active else None)
+    # 张力类兜底必须放在最后一道：强情绪 / 强对峙的拍一条候选都没有时保送一条。
+    # 放在配额 / 前段密度之前会被它们再挤掉（实测保送后仍被前段规则移除）。
+    picked = _ensure_tension(picked, cands, beats, goal)
     picked = interleave_types(picked)                  # 最后按类型轮转，避免同类霸榜
     # 过场（无任何正向证据）统一沉到队尾：它们只是用来把候选池铺满的，
     # 不能因为窗口长、台词多就排在真钩子前面。
