@@ -1,0 +1,302 @@
+{
+ "when": "2026-12-13 11:32:50",
+ "total": 59,
+ "failed": 0,
+ "checks": [
+  {
+   "name": "空值 = 未设上限",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "非数字 = 未设上限",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "非正数 = 未设上限",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "正常值原样（秒）",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "图片尾帧按配置秒数",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "图片尾帧最短 0.5 秒",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "不存在的尾帧 = 0",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "空尾帧 = 0",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "视频尾帧按媒体实际时长（与配置秒数无关）",
+   "ok": true,
+   "detail": "实测 3.00s，配置 2.0s"
+  },
+  {
+   "name": "只有尾帧增加时长（logo / 模板不增加）",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "包装净增 = 尾帧秒数",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "编码余量随片段数单调不减",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "未设上限：实测一律通过",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "超限判失败",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "边界内判通过",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "读不到时长 + 设了上限 = 不通过",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "读不到时长 + 未设上限 = 不拦",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "实测比较不四舍五入（60.4 不会被当成 60）",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "容器读数精度内的边界误差不算超限（60.02 ≤ 60 + 20ms 容差）",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "硬上限 60 + 尾帧 2 → 剧情 ≤ 58",
+   "ok": true,
+   "detail": "剧情 53.5s"
+  },
+  {
+   "name": "方案自带预算明细",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "剧情 + 包装 + 编码余量 ≤ 硬上限",
+   "ok": true,
+   "detail": "53.5 + 2 + 余量"
+  },
+  {
+   "name": "界面用例：硬上限 600 + 尾帧 2.5 → 剧情 ≤ 597.5",
+   "ok": true,
+   "detail": "剧情 593.5s"
+  },
+  {
+   "name": "指定结尾超上限 → 不采用",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "指定结尾超上限 → 有明确说明",
+   "ok": true,
+   "detail": "指定的结尾需要 560.0 秒剧情，超过硬上限内可用的 58.0 秒，已改回自动择优"
+  },
+  {
+   "name": "指定结尾超上限 → 成片仍不超限",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "指定结尾在上限内 → 精确生效",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "指定结尾落点性质 = forced",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "批量轮换 4 条全部不超上限",
+   "ok": true,
+   "detail": "[True, True, True, True]"
+  },
+  {
+   "name": "素材不足时兜底也不超上限",
+   "ok": true,
+   "detail": "剧情 23.5s"
+  },
+  {
+   "name": "硬上限放不下结尾 → 报错并说明原因",
+   "ok": true,
+   "detail": "时长约束无法同时满足：硬上限 5 秒 − 包装 2.0 秒 − 开头 0.0 秒，只剩 3.0 秒给结尾，不够最短的 8 秒。请调高硬上限、缩短引导尾帧，或换一个更短的开头"
+  },
+  {
+   "name": "严格模式：只有自然落点 → 报无合规尾钩",
+   "ok": true,
+   "detail": "无合规尾钩：硬上限内只剩 58.0 秒剧情，其中只有自然剧情点，没有可靠的悬念尾钩"
+  },
+  {
+   "name": "严格模式：有真悬念 → 成功",
+   "ok": true,
+   "detail": "hook"
+  },
+  {
+   "name": "自然落点标 natural（不伪装成尾钩）",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "不传硬上限 → 不拦截",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "不传硬上限 → 预计时长与旧口径一致",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "手动把结尾改到超上限 → 报错并说明",
+   "ok": true,
+   "detail": "手动调整后的结尾需要 300.0 秒剧情，加上包装 2.0 秒会超过硬上限 60 秒；请把结尾改到更靠前的位置"
+  },
+  {
+   "name": "手动改点在上限内 → 正常出方案",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "手动方案的落点性质 = manual",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "接口：方案按当前包装算账",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "接口：剧情 ≤ 58",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "包装变长 → 409 方案需更新",
+   "ok": true,
+   "detail": "status=409 409: 包装或硬上限变了（包装净增 5.0 秒，硬上限 60 秒），方案需要按新的时长重新计算：已切点不再可靠，请重新预览后再出片"
+  },
+  {
+   "name": "409 带可识别代码",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "硬上限变了 → 409",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "方案带上限、出片不带 → 409",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "包装与上限都没变 → 放行",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "旧项目不传新字段 → 照常生成方案",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "旧项目不传新字段 → 渲染前不拦",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "混剪/高光超上限 → 400",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "混剪/高光未设上限 → 不拦",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "结尾候选接口返回预算",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "批量任务跑完",
+   "ok": true,
+   "detail": "job={'kind': 'batch', 'state': 'done', 'progress': 100, 'phase': 'done', 'msg': '完成', 'result': {'count': 2, 'results': [{'video': 'C:\\\\Users\\\\ADMINI~1\\\\AppData\\\\Local\\\\Temp\\\\tmp0e6hn3_4\\\\batch_out\\\\批量预算_20261213-113250\\\\批量预算_开头01_01.mp4', 'duration': 56.5, 'size_mb': 1.0, 'hook': 1, 'copy': 1, 'name': '批量预算_开头01_01.mp4', 'duration_check': None, 'from': {'ep': 1, 't': 0.0, 'g0': 0.0}, 'to': {'ep': 1, 't': 56.5, 'g1': 56.5}, 'end_reason': '停在第 1 集剧情卡点', 'end_quality': 'natural', 'end_spec': False}, {'video': 'C:\\\\Users\\\\ADMINI~1\\\\AppData\\\\Local\\\\Temp\\\\tmp0e6hn3_4\\\\batch_out\\\\批量预算_20261213-113250\\\\批量预算_开头01_02.mp4', 'duration': 50.5, 'size_mb': 1.0, 'hook': 1, 'copy': 2, 'name': '批量预算_开头01_02.mp4', 'duration_check': None, 'from': {'ep': 1, 't': 0.0, 'g0': 0.0}, 'to': {'ep': 1, 't': 50.5, 'g1': 50.5}, 'end_reason': '停在第 1 集剧情卡点', 'end_quality': 'natural', 'end_spec': False}], 'errors': [{'hook': 1, 'copy': 3, 'msg': '没有第 3 个不同的合规结尾：这个开头在时长范围内只有 2 个可用落点，其余会重复或超出时长约束，这条不出', 'code': 'no_more_endings', 'available': 2}], 'dir': 'C:\\\\Users\\\\ADMINI~1\\\\AppData\\\\Local\\\\Temp\\\\tmp0e6hn3_4\\\\batch_out\\\\批量预算_20261213-113250', 'total': 3, 'requested': 3, 'produced': 2, 'skipped': [{'hook': 1, 'copy': 3, 'reason': 'no_more_endings'}], 'budget': {'story': 0.0, 'pack_extra': 2.0, 'final': 2.0, 'max_duration': 60.0, 'within': True}}, 't0': 1797132770.1268864, 'paused': False, 'cancel_requested': False, 'cancel_supported': True}"
+  },
+  {
+   "name": "请求 3 条",
+   "ok": true,
+   "detail": "3"
+  },
+  {
+   "name": "实出条数 = 引擎给出的合规结尾数",
+   "ok": true,
+   "detail": "实出 2，合规结尾 2"
+  },
+  {
+   "name": "出片数 + 跳过数 = 请求数",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "缺少原因写明",
+   "ok": true,
+   "detail": "[{'hook': 1, 'copy': 3, 'reason': 'no_more_endings'}]"
+  },
+  {
+   "name": "没有靠 jitter 凑数（结尾两两相差 ≥ 2 秒）",
+   "ok": true,
+   "detail": "[56.5, 50.5]"
+  },
+  {
+   "name": "批量出的每条都不超上限",
+   "ok": true,
+   "detail": "[56.5, 50.5]"
+  },
+  {
+   "name": "没有越界兜底充数",
+   "ok": true,
+   "detail": "['natural', 'natural']"
+  }
+ ]
+}

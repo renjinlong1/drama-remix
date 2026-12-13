@@ -67,7 +67,7 @@ def main() -> int:
         return {"ok": True, "plan": _fake_plan(target),
                 "metrics": {"segments": 3}, "feedback": {"ok": True}}
 
-    def fake_render(proj, plan, out, opts, emit=None):
+    def fake_render(proj, plan, out, opts, emit=None, ctl=None):
         if emit:
             emit(30, "剪辑片段 1/3")
             emit(90, "叠加模板角标与音量归一")

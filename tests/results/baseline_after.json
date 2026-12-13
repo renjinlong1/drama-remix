@@ -1,0 +1,151 @@
+{
+ "tag": "after",
+ "hook_scorer": "tension-v4",
+ "end_bounds": [
+  0.03,
+  0.15
+ ],
+ "plan": {
+  "S1_global_fallback": {
+   "estimated": 83.5,
+   "target": 100.0,
+   "end_g1": 83.5,
+   "end_reason": "停在第 1 集剧情卡点",
+   "end_style": "open_loop",
+   "end_forced": false,
+   "end_note": "",
+   "shortage": false,
+   "segments": [
+    [
+     1,
+     0.0,
+     83.5
+    ]
+   ],
+   "duration_note": {
+    "target": 100.0,
+    "estimated": 83.5,
+    "gap": -16.5,
+    "tail_trim": 0
+   }
+  },
+  "S2_vary0": {
+   "estimated": 53.5,
+   "target": 54.0,
+   "end_g1": 53.5,
+   "end_reason": "停在第 1 集「难道」· 留悬念",
+   "end_style": "open_loop",
+   "end_forced": false,
+   "end_note": "",
+   "shortage": false,
+   "segments": [
+    [
+     1,
+     0.0,
+     53.5
+    ]
+   ],
+   "duration_note": {
+    "target": 54.0,
+    "estimated": 53.5,
+    "gap": -0.5,
+    "tail_trim": 0
+   }
+  },
+  "S2_vary1": {
+   "estimated": 47.5,
+   "target": 54.0,
+   "end_g1": 47.5,
+   "end_reason": "停在第 1 集剧情卡点",
+   "end_style": "open_loop",
+   "end_forced": false,
+   "end_note": "",
+   "shortage": false,
+   "segments": [
+    [
+     1,
+     0.0,
+     47.5
+    ]
+   ],
+   "duration_note": {
+    "target": 54.0,
+    "estimated": 47.5,
+    "gap": -6.5,
+    "tail_trim": 0
+   }
+  },
+  "S2_vary2": {
+   "estimated": 47.5,
+   "target": 54.0,
+   "end_g1": 47.5,
+   "end_reason": "停在第 1 集剧情卡点",
+   "end_style": "open_loop",
+   "end_forced": false,
+   "end_note": "",
+   "shortage": false,
+   "segments": [
+    [
+     1,
+     0.0,
+     47.5
+    ]
+   ],
+   "duration_note": {
+    "target": 54.0,
+    "estimated": 47.5,
+    "gap": -6.5,
+    "tail_trim": 0
+   }
+  },
+  "S3_point_far": {
+   "estimated": 53.5,
+   "target": 54.0,
+   "end_g1": 53.5,
+   "end_reason": "停在第 1 集「难道」· 留悬念",
+   "end_style": "open_loop",
+   "end_forced": false,
+   "end_note": "指定的结尾离目标时长太远，已改回自动择优",
+   "shortage": false,
+   "segments": [
+    [
+     1,
+     0.0,
+     53.5
+    ]
+   ],
+   "duration_note": {
+    "target": 54.0,
+    "estimated": 53.5,
+    "gap": -0.5,
+    "tail_trim": 0
+   }
+  },
+  "S3_point_near": {
+   "estimated": 77.5,
+   "target": 54.0,
+   "end_g1": 77.5,
+   "end_reason": "按指定的结尾钩子收尾",
+   "end_style": "forced",
+   "end_forced": true,
+   "end_note": "",
+   "shortage": false,
+   "segments": [
+    [
+     1,
+     0.0,
+     77.5
+    ]
+   ],
+   "duration_note": {
+    "target": 54.0,
+    "estimated": 77.5,
+    "gap": 23.5,
+    "tail_trim": 0
+   }
+  },
+  "S4_shortage": {
+   "error": "这个开头太靠后了：第 1 集这段之后只剩 15 秒剧情，凑不满 60 秒。换一个更靠前的开头，或者把目标时长改短"
+  }
+ }
+}

@@ -143,7 +143,7 @@
     {
       "name": "扫描统计完整",
       "ok": true,
-      "detail": "{'events': [{'ep': 1, 'g0': 0.1, 'g1': 0.3, 'v': 1.0, 'a': 0.0, 'score': 1.0}, {'ep': 3, 'g0': 2.1, 'g1': 2.3, 'v': 1.0, 'a': 0.0, 'score': 1.0}], 'eps': 3, 'scanned': 3, 'total': 3, 'failed': [{'ep': 2, 'msg': '坏文件'}]}"
+      "detail": "{'events': [{'ep': 1, 'g0': 0.1, 'g1': 0.3, 'v': 1.0, 'a': 0.0, 'score': 1.0}, {'ep': 3, 'g0': 2.1, 'g1': 2.3, 'v': 1.0, 'a': 0.0, 'score': 1.0}], 'eps': 3, 'scanned': 3, 'total': 3, 'failed': [{'ep': 2, 'msg': '坏文件'}], 'pending': 1, 'cache_key': '__vis_test__', 'cache_file': 'E:\\\\顺剪\\\\顺剪工作台_最终版_便携_20261105-0955\\\\drama-remix\\\\data\\\\act\\\\__vis_test__.json', 'cache_hit': 0, 'cache_written': True, 'aborted': False, 'cache_error': '', 'batch_hw': False, 'batch_reason': '软件解码'}"
     },
     {
       "name": "可读文件正常导入",
@@ -163,5 +163,5 @@
   ],
   "total": 32,
   "failed": 0,
-  "time": "2026-11-20 09:33:05"
+  "time": "2026-12-13 11:34:23"
 }

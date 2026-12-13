@@ -1,0 +1,237 @@
+{
+ "tag": "v2026.12.08",
+ "hook_scorer": "tension-v4",
+ "end_bounds": [
+  0.03,
+  0.15
+ ],
+ "plan": {
+  "S1_global_fallback": {
+   "estimated": 83.5,
+   "target": 100.0,
+   "end_g1": 83.5,
+   "end_reason": "停在第 1 集剧情卡点",
+   "end_style": "open_loop",
+   "end_forced": false,
+   "end_note": "",
+   "shortage": false,
+   "segments": [
+    [
+     1,
+     0.0,
+     83.5
+    ]
+   ],
+   "duration_note": {
+    "target": 100.0,
+    "estimated": 83.5,
+    "gap": -16.5,
+    "tail_trim": 0
+   }
+  },
+  "S2_vary0": {
+   "estimated": 53.5,
+   "target": 54.0,
+   "end_g1": 53.5,
+   "end_reason": "停在第 1 集「难道」· 留悬念",
+   "end_style": "open_loop",
+   "end_forced": false,
+   "end_note": "",
+   "shortage": false,
+   "segments": [
+    [
+     1,
+     0.0,
+     53.5
+    ]
+   ],
+   "duration_note": {
+    "target": 54.0,
+    "estimated": 53.5,
+    "gap": -0.5,
+    "tail_trim": 0
+   }
+  },
+  "S2_vary1": {
+   "estimated": 47.5,
+   "target": 54.0,
+   "end_g1": 47.5,
+   "end_reason": "停在第 1 集剧情卡点",
+   "end_style": "open_loop",
+   "end_forced": false,
+   "end_note": "",
+   "shortage": false,
+   "segments": [
+    [
+     1,
+     0.0,
+     47.5
+    ]
+   ],
+   "duration_note": {
+    "target": 54.0,
+    "estimated": 47.5,
+    "gap": -6.5,
+    "tail_trim": 0
+   }
+  },
+  "S2_vary2": {
+   "estimated": 47.5,
+   "target": 54.0,
+   "end_g1": 47.5,
+   "end_reason": "停在第 1 集剧情卡点",
+   "end_style": "open_loop",
+   "end_forced": false,
+   "end_note": "",
+   "shortage": false,
+   "segments": [
+    [
+     1,
+     0.0,
+     47.5
+    ]
+   ],
+   "duration_note": {
+    "target": 54.0,
+    "estimated": 47.5,
+    "gap": -6.5,
+    "tail_trim": 0
+   }
+  },
+  "S3_point_far": {
+   "estimated": 53.5,
+   "target": 54.0,
+   "end_g1": 53.5,
+   "end_reason": "停在第 1 集「难道」· 留悬念",
+   "end_style": "open_loop",
+   "end_forced": false,
+   "end_note": "指定的结尾离目标时长太远，已改回自动择优",
+   "shortage": false,
+   "segments": [
+    [
+     1,
+     0.0,
+     53.5
+    ]
+   ],
+   "duration_note": {
+    "target": 54.0,
+    "estimated": 53.5,
+    "gap": -0.5,
+    "tail_trim": 0
+   }
+  },
+  "S3_point_near": {
+   "estimated": 77.5,
+   "target": 54.0,
+   "end_g1": 77.5,
+   "end_reason": "按指定的结尾钩子收尾",
+   "end_style": "forced",
+   "end_forced": true,
+   "end_note": "",
+   "shortage": false,
+   "segments": [
+    [
+     1,
+     0.0,
+     77.5
+    ]
+   ],
+   "duration_note": {
+    "target": 54.0,
+    "estimated": 77.5,
+    "gap": 23.5,
+    "tail_trim": 0
+   }
+  },
+  "S4_shortage": {
+   "error": "这个开头（第 1 集）后面已经没有剧情了，换一个更靠前的开头试试"
+  }
+ },
+ "real": {
+  "project": "The Bride Reborn",
+  "episodes": 40,
+  "hook_key": "12@1437.7",
+  "hook": {
+   "g0": 1437.67,
+   "g1": 1442.17
+  },
+  "candidates_top20": [
+   "12@1437.7",
+   "12@1415.0",
+   "14@1728.2",
+   "11@1301.4",
+   "12@1400.0",
+   "14@1653.7",
+   "14@1638.2",
+   "34@4499.9",
+   "8@925.2",
+   "18@2210.8",
+   "30@4048.5",
+   "17@2045.1",
+   "32@4261.9",
+   "5@451.1",
+   "1@87.6",
+   "15@1856.8",
+   "11@1297.4",
+   "12@1393.0",
+   "11@1366.9",
+   "7@764.2"
+  ],
+  "candidates_total": 100,
+  "plan": {
+   "estimated": 61.0,
+   "target": 60.0,
+   "end_g1": 1498.67,
+   "end_reason": "停在第 12 集「recordsand outhori」· 留悬念",
+   "end_style": "open_loop",
+   "end_forced": false,
+   "end_note": "",
+   "shortage": false,
+   "segments": [
+    [
+     12,
+     1437.67,
+     1442.17
+    ],
+    [
+     12,
+     1442.17,
+     1498.67
+    ]
+   ],
+   "duration_note": {
+    "target": 60.0,
+    "estimated": 61.0,
+    "gap": 1.0,
+    "tail_trim": 0
+   }
+  },
+  "plain": {
+   "estimated": 61.0,
+   "reported": 61.12,
+   "decoded": 61.1,
+   "secs": 7.4,
+   "opts": {}
+  },
+  "png_2s": {
+   "estimated": 61.0,
+   "reported": 63.12,
+   "decoded": 63.1,
+   "secs": 7.6,
+   "opts": {
+    "end_frame": "E:\\顺剪\\顺剪工作台_最终版_便携_20261105-0955\\drama-remix\\tests\\results\\_baseline_v2026.12.08\\endframe.png",
+    "end_frame_dur": 2.0
+   }
+  },
+  "video": {
+   "estimated": 61.0,
+   "reported": 66.14,
+   "decoded": 66.12,
+   "secs": 7.3,
+   "opts": {
+    "end_frame": "E:\\顺剪\\顺剪工作台_最终版_便携_20261105-0955\\drama-remix\\tests\\results\\_baseline_v2026.12.08\\endframe.mp4"
+   }
+  }
+ }
+}

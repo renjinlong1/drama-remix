@@ -195,6 +195,12 @@
           <button type="button" class="btn xs ghost" data-tgmin="600">10 分钟</button>
           <button type="button" class="btn xs ghost" data-tgmin="900">15 分钟</button>
         </div>
+        <label class="brow" id="maxDurRow"
+          title="最终文件硬上限（秒，可留空）。对最终时间线负责：剧情片段 + 引导尾帧 + 编码余量都算进去。填了之后，自动回退、手动指定结尾、批量轮换都不能绕过；渲染后再用 ffprobe 实测复核，超限即失败，不会裁掉最后几帧掩盖。留空 = 与旧版完全一致。">
+          <span class="blab">文件硬上限</span>
+          <input id="maxDur" class="input num" type="number" min="0" step="1" placeholder="不设">
+          <span class="blab">秒</span>
+        </label>
         <select id="endMode" class="input" title="自动：在目标时长附近挑一个没讲完的卡点——未答问题、未落动作、将揭身份；不会为了收束硬停在集末或剧终">
           <option value="auto">结尾：自动留悬念（推荐）</option>
           <option value="point">结尾：用我指定的结尾钩子</option>
@@ -229,6 +235,14 @@
         <div class="kv"><span>片段数</span><b id="segCount">—</b></div>
         <div class="kv" id="tailCutRow" hidden><span>去尾帧</span><b id="tailCutVal">—</b></div>
         <div class="kv" id="durNoteRow" hidden><span>目标 → 预计</span><b id="durNoteVal">—</b></div>
+        <div class="kv" id="budStoryRow" hidden><span>剧情预计</span><b id="budStoryVal">—</b></div>
+        <div class="kv" id="budPackRow" hidden><span>包装净增</span><b id="budPackVal">—</b></div>
+        <div class="kv" id="budFinalRow" hidden><span>最终预计 / 硬上限</span><b id="budFinalVal">—</b></div>
+        <div class="kv" id="budRealRow" hidden><span>实际文件时长</span><b id="budRealVal">—</b></div>
+        <div class="empty warn" id="planStale" hidden>
+          <div>包装或硬上限变了，当前方案已不按新的时长算账。</div>
+          <button type="button" class="btn xs" id="btnReplan">按当前设置重新生成方案</button>
+        </div>
         <div class="bar"><i id="keepBar"></i></div>
       </div>
 
@@ -418,6 +432,12 @@
         <button class="btn wide ghost ppbtn" id="btnPreviewOut"
           title="按当前方案把成片的每一段原片按顺序播一遍：第一帧、每个切点、结尾停的位置都和出片完全一致（不转码，点开就能看）">预览成品（不出片）</button>
         <button class="btn wide primary" id="btnRender">开始顺剪出片</button>
+        <div class="row2" id="expCtrl" hidden>
+          <button type="button" class="btn ghost" id="btnPause"
+            title="暂停导出：当前片段编完就停住，点「继续导出」接着往下走；已编好的片段不会作废，成片与不暂停时一致">暂停导出</button>
+          <button type="button" class="btn ghost" id="btnCancel"
+            title="取消导出：立即停止并删除未完成的文件，不记为完成；已经出好的成片不受影响">取消导出</button>
+        </div>
         <button class="btn wide ghost" id="btnShowOut" hidden
           title="在弹窗里看成片预览：不再占用右侧设置区，出片数量与保存位置始终可见">查看本批成片</button>
         <div class="brow cntrow">

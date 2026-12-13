@@ -1,5 +1,5 @@
 {
-  "time": "2026-11-11 11:49:47",
+  "time": "2026-12-13 11:34:14",
   "cases": 9,
   "passed": 9,
   "checks": 110,
@@ -16,16 +16,16 @@
       "detail": "30 -> 10"
     }
   ],
-  "elapsed_s": 25.0,
+  "elapsed_s": 17.6,
   "temp_before": {
     "render_dirs": 0,
     "render_files": 0,
-    "thumbs": 275
+    "thumbs": 2017
   },
   "temp_after": {
     "render_dirs": 0,
     "render_files": 0,
-    "thumbs": 275
+    "thumbs": 2017
   },
   "records": [
     {
@@ -84,12 +84,12 @@
         {
           "name": "结果一致",
           "ok": true,
-          "detail": "9373b91c445ed251 / 9373b91c445ed251"
+          "detail": "997b5af1d36222af / 997b5af1d36222af"
         },
         {
           "name": "成片存在",
           "ok": true,
-          "detail": "7479146 字节"
+          "detail": "7477816 字节"
         },
         {
           "name": "成片规格",
@@ -103,10 +103,10 @@
         }
       ],
       "errors": [],
-      "fingerprint": "9373b91c445ed251",
+      "fingerprint": "997b5af1d36222af",
       "render": {
         "duration": 42.08,
-        "size_kb": 7303.9,
+        "size_kb": 7302.6,
         "reported": 42.08
       }
     },
@@ -156,7 +156,7 @@
         {
           "name": "钩子字段兼容",
           "ok": true,
-          "detail": "5 条候选"
+          "detail": "4 条候选"
         },
         {
           "name": "顺剪方案",
@@ -166,11 +166,11 @@
         {
           "name": "结果一致",
           "ok": true,
-          "detail": "65bfaecb0462538e / 65bfaecb0462538e"
+          "detail": "5942bc9b6af10102 / 5942bc9b6af10102"
         }
       ],
       "errors": [],
-      "fingerprint": "65bfaecb0462538e"
+      "fingerprint": "5942bc9b6af10102"
     },
     {
       "case": "h264_720x1280_45s",
@@ -218,21 +218,21 @@
         {
           "name": "钩子字段兼容",
           "ok": true,
-          "detail": "15 条候选"
+          "detail": "16 条候选"
         },
         {
           "name": "顺剪方案",
           "ok": true,
-          "detail": "estimated=41.9s segments=1"
+          "detail": "estimated=53.1s segments=2"
         },
         {
           "name": "结果一致",
           "ok": true,
-          "detail": "ecf6b9837661a890 / ecf6b9837661a890"
+          "detail": "5c384fc1640cce25 / 5c384fc1640cce25"
         }
       ],
       "errors": [],
-      "fingerprint": "ecf6b9837661a890"
+      "fingerprint": "5c384fc1640cce25"
     },
     {
       "case": "mkv_720x1280_15s",
@@ -280,7 +280,7 @@
         {
           "name": "钩子字段兼容",
           "ok": true,
-          "detail": "5 条候选"
+          "detail": "4 条候选"
         },
         {
           "name": "顺剪方案",
@@ -290,12 +290,12 @@
         {
           "name": "结果一致",
           "ok": true,
-          "detail": "4df60f6b45b03c8c / 4df60f6b45b03c8c"
+          "detail": "e03c748613cd844f / e03c748613cd844f"
         },
         {
           "name": "成片存在",
           "ok": true,
-          "detail": "36374467 字节"
+          "detail": "35020855 字节"
         },
         {
           "name": "成片规格",
@@ -309,10 +309,10 @@
         }
       ],
       "errors": [],
-      "fingerprint": "4df60f6b45b03c8c",
+      "fingerprint": "e03c748613cd844f",
       "render": {
         "duration": 60.18,
-        "size_kb": 35521.9,
+        "size_kb": 34200.1,
         "reported": 60.18
       }
     },
@@ -372,11 +372,11 @@
         {
           "name": "结果一致",
           "ok": true,
-          "detail": "96451b6ed8dfaae5 / 96451b6ed8dfaae5"
+          "detail": "9151a09d4706f1b7 / 9151a09d4706f1b7"
         }
       ],
       "errors": [],
-      "fingerprint": "96451b6ed8dfaae5"
+      "fingerprint": "9151a09d4706f1b7"
     },
     {
       "case": "avi_360x640_8s",
@@ -434,11 +434,11 @@
         {
           "name": "结果一致",
           "ok": true,
-          "detail": "17e76172d237df80 / 17e76172d237df80"
+          "detail": "1e1146753f21e397 / 1e1146753f21e397"
         }
       ],
       "errors": [],
-      "fingerprint": "17e76172d237df80"
+      "fingerprint": "1e1146753f21e397"
     },
     {
       "case": "webm_360x640_8s",
@@ -496,11 +496,11 @@
         {
           "name": "结果一致",
           "ok": true,
-          "detail": "d22fee3bbe4649ad / d22fee3bbe4649ad"
+          "detail": "b22bcdc1e18b7e8d / b22bcdc1e18b7e8d"
         }
       ],
       "errors": [],
-      "fingerprint": "d22fee3bbe4649ad"
+      "fingerprint": "b22bcdc1e18b7e8d"
     },
     {
       "case": "h264_1280x720_10s",
@@ -548,7 +548,7 @@
         {
           "name": "钩子字段兼容",
           "ok": true,
-          "detail": "4 条候选"
+          "detail": "8 条候选"
         },
         {
           "name": "顺剪方案",
@@ -558,12 +558,12 @@
         {
           "name": "结果一致",
           "ok": true,
-          "detail": "ba0c3e0296d221da / ba0c3e0296d221da"
+          "detail": "624158841f3f98f0 / 624158841f3f98f0"
         },
         {
           "name": "成片存在",
           "ok": true,
-          "detail": "33719297 字节"
+          "detail": "33572729 字节"
         },
         {
           "name": "成片规格",
@@ -577,10 +577,10 @@
         }
       ],
       "errors": [],
-      "fingerprint": "ba0c3e0296d221da",
+      "fingerprint": "624158841f3f98f0",
       "render": {
         "duration": 60.07,
-        "size_kb": 32929.0,
+        "size_kb": 32785.9,
         "reported": 60.07
       }
     },
@@ -640,11 +640,11 @@
         {
           "name": "结果一致",
           "ok": true,
-          "detail": "62c385d28c194287 / 62c385d28c194287"
+          "detail": "f7a8799730456e52 / f7a8799730456e52"
         }
       ],
       "errors": [],
-      "fingerprint": "62c385d28c194287"
+      "fingerprint": "f7a8799730456e52"
     }
   ]
 }

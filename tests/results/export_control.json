@@ -1,0 +1,212 @@
+{
+ "when": "2026-12-13 11:33:12",
+ "total": 41,
+ "failed": 0,
+ "checks": [
+  {
+   "name": "初始：未暂停、未取消",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "未暂停时 check 立即放行",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "pause 生效",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "重复 pause 幂等",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "暂停时 check 阻塞",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "resume 生效",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "继续后 check 放行",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "重复 resume 幂等",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "取消后 check 抛 ExportCancelled",
+   "ok": true,
+   "detail": "cancelled"
+  },
+  {
+   "name": "取消幂等",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "暂停后 check 在等待",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "暂停后取消：立刻解除等待并抛取消",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "取消会重置暂停标记",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "取消后再 pause 无效",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "出片过程中可暂停",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "暂停期间没有产出成片",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "继续后出片完成",
+   "ok": true,
+   "detail": "{'video': 'C:\\\\Users\\\\ADMINI~1\\\\AppData\\\\Local\\\\Temp\\\\tmp1hdixiqx\\\\paused_then_done.mp4', 'duration': 38.6, 'duration_check': {'ok': True, 'max_duration': None,"
+  },
+  {
+   "name": "暂停不改结果（时长与不暂停时一致）",
+   "ok": true,
+   "detail": "38.6 vs 38.5"
+  },
+  {
+   "name": "取消后抛出 ExportCancelled",
+   "ok": true,
+   "detail": "ExportCancelled"
+  },
+  {
+   "name": "取消后没有留下未完成成片",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "中间目录已清理",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "取消之后重开能正常出片",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "空闲时暂停 → 400",
+   "ok": true,
+   "detail": "400: 当前没有正在进行的任务"
+  },
+  {
+   "name": "空闲时取消 → 400",
+   "ok": true,
+   "detail": "400: 当前没有正在进行的任务"
+  },
+  {
+   "name": "非导出任务暂停 → 400",
+   "ok": true,
+   "detail": "400: 只有导出任务支持暂停 / 取消；导入、识别和扫描请等它跑完"
+  },
+  {
+   "name": "非导出任务取消 → 400",
+   "ok": true,
+   "detail": "400: 只有导出任务支持暂停 / 取消；导入、识别和扫描请等它跑完"
+  },
+  {
+   "name": "导出中暂停 → 成功",
+   "ok": true,
+   "detail": "None"
+  },
+  {
+   "name": "状态里标了 paused + 提示",
+   "ok": true,
+   "detail": "已暂停（当前片段编完生效）· 点「继续导出」恢复"
+  },
+  {
+   "name": "重复暂停幂等（changed=false）",
+   "ok": true,
+   "detail": "{'ok': True, 'paused': True, 'changed': False, 'job': {'kind': 'render', 'state': 'running', 'progress': 6.5, 'phase': 'queued', 'msg': '已暂停（当前片段编完生效）· 点「继续导出」恢复', 'result': None, 't0': 1797132786.7421327, 'paused': True, 'cancel_requested': False, 'cancel_supported': True}}"
+  },
+  {
+   "name": "暂停期间进度不再推进",
+   "ok": true,
+   "detail": "6.5 vs 6.5"
+  },
+  {
+   "name": "继续 → 成功",
+   "ok": true,
+   "detail": "None"
+  },
+  {
+   "name": "取消 → 成功",
+   "ok": true,
+   "detail": "None"
+  },
+  {
+   "name": "重复取消幂等（changed=false）",
+   "ok": true,
+   "detail": "{'ok': True, 'changed': False, 'job': {'kind': 'render', 'state': 'running', 'progress': 14.0, 'phase': 'queued', 'msg': '正在取消，未完成文件会被删除…', 'result': None, 't0': 1797132786.7421327, 'paused': False, 'cancel_requested': True, 'cancel_supported': True}}"
+  },
+  {
+   "name": "任务最终状态 = cancelled",
+   "ok": true,
+   "detail": "cancelled"
+  },
+  {
+   "name": "取消不记为完成（result 为空）",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "取消提示可读",
+   "ok": true,
+   "detail": "已取消，未保留未完成文件"
+  },
+  {
+   "name": "暂停状态下也能直接取消",
+   "ok": true,
+   "detail": "None"
+  },
+  {
+   "name": "暂停后取消 → cancelled",
+   "ok": true,
+   "detail": "cancelled"
+  },
+  {
+   "name": "取消后 paused 复位",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "取消后可以立刻开始新任务",
+   "ok": true,
+   "detail": "None"
+  },
+  {
+   "name": "新任务能正常完成",
+   "ok": true,
+   "detail": "done"
+  }
+ ]
+}

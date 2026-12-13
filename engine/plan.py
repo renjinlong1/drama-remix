@@ -26,6 +26,7 @@ from __future__ import annotations
 import random
 
 from . import analyze as az
+from . import budget as bud
 from . import tailcard
 from . import project as proj_mod
 
@@ -563,33 +564,58 @@ def _vary_cuts(win: list[dict], base: float, end_t: float,
 def _decide_end(proj: dict, beats: list[dict], base: float, t0: float,
                 body_budget: float, end_mode: str, end_hook: dict | None,
                 end_ep: int | None, rng: random.Random | None,
-                pick_idx: int = 0
-                ) -> tuple[float, str, list[dict], bool]:
+                pick_idx: int = 0, hard_cap: float | None = None,
+                strict_hook: bool = False
+                ) -> tuple[float, str, list[dict], bool, str]:
     """定结尾：指定 > 自动留悬念（批量时按 pick_idx 轮换次优结尾）。
 
     自动模式优先停在"没讲完"的卡点（未答问题 / 未落动作 / 将揭身份），
     集末只在本身带悬念时轻微优先；收束句扣分，不会为了完整结局硬拉时长。
-    返回 (结束时间, 理由, 候选列表, 是否用了指定点)。指定点离目标时长太远时
-    会被忽略并退回自动，第四项为 False，上层据此给用户一句提示。
 
-    pick_idx 是批量差异化的关键：第 2 条取第 2 优候选、第 3 条取第 3 优……
-    轮换而不是加权随机——随机大多落回 top1，两条成片会一模一样。
+    hard_cap:  最终文件硬上限下允许的剧情时长（秒）。给出后，任何落点——包括
+               指定结尾、批量替代结尾、全局兜底——都不能超过它。
+    strict_hook: True 时只接受「可靠的悬念尾钩」或用户显式指定的点；
+               找不到就抛 RuntimeError（无合规尾钩），不把兜底伪装成成功识别。
+
+    返回 (结束时间, 理由, 候选列表, 是否用了指定点, 落点性质)。落点性质：
+      hook     边界内的真悬念（open ≥ HOOK_MIN）
+      natural  边界内的自然剧情点，没有可靠悬念
+      fallback 边界内一个点都没有，只能退回全局最优（旧版行为）
+      forced   用户指定的结尾
     """
     total = proj["total"]
     cands = _end_candidates(proj, beats, base, t0, body_budget)
+    cap_note = ""
+    if hard_cap is not None:
+        # 超过硬上限的候选直接出局，后面任何回退都拿不到它
+        cands = [c for c in cands if c["g1"] - base <= hard_cap + 1e-6]
+        cap_note = f"硬上限内只剩 {max(0.0, hard_cap):.1f} 秒剧情"
+
+    def _too_far(g: float, slack: float) -> bool:
+        if g <= base + MIN_TAIL:
+            return True
+        if g > t0 + slack:
+            return True
+        return hard_cap is not None and g - base > hard_cap + 1e-6
+
     if end_mode == "point" and end_hook and end_hook.get("g1", 0) > base + MIN_TAIL:
         g = min(total, float(end_hook["g1"]))
-        # 指定的结尾不能离目标时长太远，否则成片会突然长出/短掉一大截
-        if g <= t0 + max(25.0, body_budget * 0.15):
-            return g, "按指定的结尾钩子收尾", cands, True
+        # 指定的结尾不能离目标时长太远，否则成片会突然长出/短掉一大截；
+        # 设了硬上限时更不能超
+        if not _too_far(g, max(25.0, body_budget * 0.15)):
+            return g, "按指定的结尾钩子收尾", cands, True, "forced"
     if end_mode == "ep_end" and end_ep:
         g = _ep_end_g(proj, beats, int(end_ep))
-        if g > base + MIN_TAIL and g <= t0 + max(30.0, body_budget * 0.18):
-            return g, f"卡在第 {int(end_ep)} 集结尾", cands, True
+        if not _too_far(g, max(30.0, body_budget * 0.18)):
+            return g, f"卡在第 {int(end_ep)} 集结尾", cands, True, "forced"
 
     if not cands:
-        return t0, "按目标时长收尾", [], False
-    # 硬边界内悬念优先：边界内有真悬念（open≥1.5）就取最强的那一个；
+        why = ("这个开头之后、目标时长附近没有可用的台词边界（无自然边界）"
+               if not hard_cap else f"{cap_note}，其中没有可用的台词边界（无自然边界）")
+        if strict_hook:
+            raise RuntimeError("无合规尾钩：" + why)
+        return t0, "按目标时长收尾", [], False, "fallback"
+    # 边界内悬念优先：边界内有真悬念（open≥HOOK_MIN）就取最强的那一个；
     # 边界内没有真悬念才按总分取最贴合的自然剧情点，避免为了卡准时长落回普通收束；
     # 连边界内的点都没有（素材不够）才退回全局最优，保证总能出片。
     hooks = [c for c in cands if c.get("hook_ok")]
@@ -610,7 +636,20 @@ def _decide_end(proj: dict, beats: list[dict], base: float, t0: float,
         pick = alts[(pick_idx - 1) % len(alts)]
     else:
         pick = first        # 标准方案：边界内悬念优先，否则最优自然点
-    return pick["g1"], pick["reason"], cands, False
+    if pick.get("hook_ok"):
+        quality = "hook"
+    elif _in_bounds(pick["elapsed"], body_budget):
+        quality = "natural"
+    else:
+        quality = "fallback"
+    if strict_hook and quality != "hook":
+        if pick is first and not hooks:
+            why = ("时长范围内只有自然剧情点，没有可靠的悬念尾钩" if not hard_cap
+                   else f"{cap_note}，其中只有自然剧情点，没有可靠的悬念尾钩")
+        else:
+            why = "轮换到的替代结尾不是可靠的悬念尾钩"
+        raise RuntimeError("无合规尾钩：" + why)
+    return pick["g1"], pick["reason"], cands, False, quality
 
 
 def _finalize(proj: dict, hook_seg: dict | None, segs: list[dict],
@@ -667,6 +706,7 @@ def _finalize(proj: dict, hook_seg: dict | None, segs: list[dict],
         "kept": len(segs), "dropped": len(drop_ids),
         "mode": "linear",
         "end_reason": end_reason,
+        "end_quality": meta.get("end_quality", ""),
         "from": {"ep": f_ep, "t": round(f_t, 1), "g0": round(first_g0, 3)},
         "to": {"ep": t_ep, "t": round(t_t, 1), "g1": round(last_g1, 3)},
         "ep_span": [min(cov) if cov else f_ep, max(cov) if cov else t_ep],
@@ -688,6 +728,15 @@ def _finalize(proj: dict, hook_seg: dict | None, segs: list[dict],
             "gap": round(float(est) - float(meta.get("target") or 0.0), 1),
             "tail_trim": round(sum(c["sec"] for c in meta.get("tail_cuts", [])), 2),
         },
+        # 最终文件时长预算：剧情 + 包装净增 vs 硬上限（未设上限时 max_duration=None）
+        "budget": {
+            "max_duration": meta.get("max_dur"),
+            "pack_extra": round(float(meta.get("pack_extra") or 0.0), 2),
+            "final": round(float(est) + float(meta.get("pack_extra") or 0.0), 2),
+            "within": (meta.get("max_dur") is None or
+                       float(est) + float(meta.get("pack_extra") or 0.0)
+                       <= float(meta.get("max_dur"))),
+        },
     }
 
 
@@ -697,10 +746,12 @@ def build(proj: dict, beats: list[dict], target: float = 360.0,
           jitter: float = 0.0, end_mode: str = "auto",
           tightness: float = 0.0, end_ep: int | None = None,
           vary: int = 0, lead: float = 0.0,
-          tail_mode: str = "auto", tail_fixed: float = 2.0) -> dict:
+          tail_mode: str = "auto", tail_fixed: float = 2.0,
+          max_dur: float | None = None, pack_extra: float = 0.0,
+          strict_hook: bool = False) -> dict:
     """从开头钩子往后顺剪出一条成片。
 
-    target:    目标时长（秒），不含片头卡与片尾
+    target:    目标时长（秒），只约束剧情片段，不含包装
     hook:      {"g0","g1"} 开头钩子；None = 从第 1 集开头顺剪
     end_hook:  {"g0","g1"} 指定结尾点（end_mode="point" 时生效）
     end_mode:  auto 自动留悬念（未答问题 / 未落动作 / 将揭身份）/
@@ -714,6 +765,10 @@ def build(proj: dict, beats: list[dict], target: float = 360.0,
     tail_mode: 去尾帧：auto 自动识别平台片尾定帧（识别不到不裁）/
                fixed 统一裁固定秒数 / off 不裁。只切集与集的接缝
     tail_fixed: tail_mode="fixed" 时的秒数
+    max_dur:   最终文件硬上限（秒）。给出后 剧情时长 + 包装净增 + 编码余量
+               不得超过它；自动回退 / 指定结尾 / 批量替代都受它约束。见 budget.py
+    pack_extra: 包装净增时长（引导尾帧的秒数），由 budget.pack_extra() 算出
+    strict_hook: True = 只要可靠的悬念尾钩；只有自然落点时抛 RuntimeError
     """
     if not beats:
         raise RuntimeError("没有读到台词，无法做剧情顺剪。请检查字幕文件是否配对成功")
@@ -724,74 +779,135 @@ def build(proj: dict, beats: list[dict], target: float = 360.0,
     if rng:
         rt = max(0.0, min(0.32, rt + rng.uniform(-0.03, 0.03)))
 
-    hook_seg = _hook_seg(proj, beats, hook, lead)
-    hset = set(hook_seg["beats"]) if hook_seg else set()
-    pool = [b for b in beats if b["id"] not in hset]
-    base = hook_seg["g1"] if hook_seg else 0.0
-    hook_dur = hook_seg["dur"] if hook_seg else 0.0
-    body_budget = max(20.0, target - hook_dur)
-    total = proj["total"]
-    tail_avail = max(0.0, total - base)
-    shortage = tail_avail < body_budget * 0.95
-    if shortage:
-        body_budget = max(MIN_TAIL, min(body_budget, tail_avail))
+    max_dur = bud.norm_max(max_dur)
+    extra = max(0.0, float(pack_extra or 0.0))
 
-    # 1) 先把窗口推到"时长差不多够"的位置（连续播放，跨度就是时长）
-    span = min(body_budget / max(0.7, 1.0 - rt * 0.85), max(1.0, tail_avail))
-    t0 = _walk(pool, base, span)
+    def once(cap: float | None) -> dict:
+        hook_seg = _hook_seg(proj, beats, hook, lead)
+        hset = set(hook_seg["beats"]) if hook_seg else set()
+        pool = [b for b in beats if b["id"] not in hset]
+        base = hook_seg["g1"] if hook_seg else 0.0
+        hook_dur = hook_seg["dur"] if hook_seg else 0.0
+        # 不设硬上限时保持旧口径（最短 20 秒）；设了才允许压到 MIN_TAIL
+        body_budget = max(20.0 if cap is None else MIN_TAIL, target - hook_dur)
+        total = proj["total"]
+        if cap is not None:
+            body_budget = min(body_budget, cap)
+        tail_avail = max(0.0, total - base)
+        shortage = tail_avail < body_budget * 0.95
+        if shortage:
+            body_budget = max(MIN_TAIL, min(body_budget, tail_avail))
+        if cap is not None:
+            body_budget = min(body_budget, cap)
 
-    # 2) 在这个位置附近挑最好的结束点（vary>0 时轮换次优结尾）
-    end_t, reason, cands, forced = _decide_end(proj, beats, base, t0, body_budget,
-                                               end_mode, end_hook, end_ep, rng,
-                                               pick_idx=max(0, int(vary)))
-    end_t = max(base + MIN_TAIL, min(total, end_t))
-    end_meta = next((c for c in cands if abs(c["g1"] - end_t) <= 0.05), {})
-    note = ""
-    if end_mode == "point" and not forced and end_hook:
-        note = "指定的结尾离目标时长太远，已改回自动择优"
+        # 1) 先把窗口推到"时长差不多够"的位置（连续播放，跨度就是时长）
+        span = min(body_budget / max(0.7, 1.0 - rt * 0.85), max(1.0, tail_avail))
+        t0 = _walk(pool, base, span)
 
-    # 3) 最终窗口 → 挖减 → 切连续块
-    win = [b for b in pool if base - 0.02 <= b["g1"] <= end_t + 0.02]
-    if not win:
-        raise RuntimeError(
-            f"这个开头（第 {proj_mod.loc(proj, base)[0]} 集）后面已经没有剧情了，"
-            "换一个更靠前的开头试试")
-    drops: list[dict] = _trim(win, base, end_t, rt, rng)
-    if rng:
-        vc = _vary_cuts(win, base, end_t, rng)
-        if not vc and vary > 0:
-            # 字幕密的剧找不到 6 秒空镜：放宽到 2.5 秒再试，
-            # 保证同开头的多条至少在节奏上不一样
-            vc = _vary_cuts(win, base, end_t, rng, n=3, lo_gap=2.5)
-        drops += vc
-    segs = _blocks(proj, base, end_t, drops, win)
-    tail_cuts = _apply_tail_trim(proj, segs, tail_mode, tail_fixed, beats)
+        # 2) 在这个位置附近挑最好的结束点（vary>0 时轮换次优结尾）
+        end_t, reason, cands, forced, quality = _decide_end(
+            proj, beats, base, t0, body_budget, end_mode, end_hook, end_ep, rng,
+            pick_idx=max(0, int(vary)), hard_cap=cap, strict_hook=strict_hook)
+        end_t = max(base + MIN_TAIL, min(total, end_t))
+        note = ""
+        if end_mode == "point" and not forced and end_hook:
+            note = "指定的结尾离目标时长太远，已改回自动择优"
+            if cap is not None and float(end_hook.get("g1") or 0) - base > cap + 1e-6:
+                note = (f"指定的结尾需要 {float(end_hook['g1']) - base:.1f} 秒剧情，"
+                        f"超过硬上限内可用的 {cap:.1f} 秒，已改回自动择优")
 
-    out = _finalize(proj, hook_seg, segs, reason, {
-        "target": target, "shortage": shortage, "tightness": rt,
-        "end_cands": cands, "end_meta": end_meta,
-        "end_forced": forced, "end_note": note,
-        "lead": lead, "tail_mode": tail_mode, "tail_cuts": tail_cuts,
-        "drop_ids": [b["id"] for b in drops if "id" in b],
-        "win_ids": [b["id"] for b in win],
-    })
-    out["end_style"] = "forced" if forced else "open_loop"
-    # 太靠后的开头只能顺出残片，直接说清楚比出一段 3 秒的片子好
-    floor = max(30.0, min(90.0, target * 0.45))
-    if out["estimated"] < floor:
-        ep0 = proj_mod.loc(proj, base)[0]
-        raise RuntimeError(
-            f"这个开头太靠后了：第 {ep0} 集这段之后只剩 {int(out['estimated'])} 秒剧情，"
-            f"凑不满 {int(target)} 秒。换一个前几集的开头，或者把目标时长改短")
-    return out
+        # 3) 最终窗口 → 挖减 → 切连续块
+        win = [b for b in pool if base - 0.02 <= b["g1"] <= end_t + 0.02]
+        if not win:
+            ep0 = proj_mod.loc(proj, base)[0]
+            if shortage or (cap is not None and end_t >= base + cap - 0.01):
+                raise RuntimeError(
+                    f"这个开头太靠后了：第 {ep0} 集这段之后只剩 {int(tail_avail)} 秒剧情，"
+                    f"凑不满 {int(target)} 秒。换一个更靠前的开头，或者把目标时长改短")
+            raise RuntimeError(
+                f"这个开头（第 {ep0} 集）后面已经没有剧情了，"
+                "换一个更靠前的开头试试")
+        drops: list[dict] = _trim(win, base, end_t, rt, rng)
+        if rng:
+            vc = _vary_cuts(win, base, end_t, rng)
+            if not vc and vary > 0:
+                # 字幕密的剧找不到 6 秒空镜：放宽到 2.5 秒再试，
+                # 保证同开头的多条至少在节奏上不一样
+                vc = _vary_cuts(win, base, end_t, rng, n=3, lo_gap=2.5)
+            drops += vc
+        segs = _blocks(proj, base, end_t, drops, win)
+        tail_cuts = _apply_tail_trim(proj, segs, tail_mode, tail_fixed, beats)
+
+        out = _finalize(proj, hook_seg, segs, reason, {
+            "target": target, "shortage": shortage, "tightness": rt,
+            "end_cands": cands,
+            "end_meta": next((c for c in cands if abs(c["g1"] - end_t) <= 0.05), {}),
+            "end_forced": forced, "end_note": note,
+            "lead": lead, "tail_mode": tail_mode, "tail_cuts": tail_cuts,
+            "drop_ids": [b["id"] for b in drops if "id" in b],
+            "win_ids": [b["id"] for b in win],
+            "max_dur": max_dur, "pack_extra": extra,
+        })
+        out["end_style"] = "forced" if forced else "open_loop"
+        out["end_quality"] = quality
+        # 太靠后的开头只能顺出残片，直接说清楚比出一段 3 秒的片子好。
+        # · 不设硬上限：保持旧口径（最短 30 秒），旧项目的行为一字不变；
+        # · 设了硬上限：「够不够」按上限内真正可用的时长算，且下限只到 MIN_TAIL，
+        #   否则一个 12 秒的小目标会被 30 秒的旧下限误判成「开头太靠后」。
+        if cap is None:
+            eff = target
+            floor = max(30.0, min(90.0, target * 0.45))
+        else:
+            eff = min(target, cap + hook_dur)
+            floor = max(MIN_TAIL, min(90.0, eff * 0.45))
+        if out["estimated"] < floor:
+            ep0 = proj_mod.loc(proj, base)[0]
+            raise RuntimeError(
+                f"这个开头太靠后了：第 {ep0} 集这段之后只剩 {int(out['estimated'])} 秒剧情，"
+                f"凑不满 {int(eff)} 秒。换一个前几集的开头，或者把目标时长改短")
+        return out
+
+    cap = None
+    if max_dur is not None:
+        hook_seg = _hook_seg(proj, beats, hook, lead)
+        hook_dur = hook_seg["dur"] if hook_seg else 0.0
+        cap = max_dur - extra - hook_dur
+        if cap < MIN_TAIL:
+            raise RuntimeError(
+                f"时长约束无法同时满足：硬上限 {max_dur:g} 秒 − 包装 {extra:.1f} 秒 − "
+                f"开头 {hook_dur:.1f} 秒，只剩 {cap:.1f} 秒给结尾，不够最短的 "
+                f"{MIN_TAIL:.0f} 秒。请调高硬上限、缩短引导尾帧，或换一个更短的开头")
+        # 编码后的文件比片段之和略长（见 budget.ENC_SLACK_*）：方案阶段先留出来，
+        # 不够就收紧剧情预算重算，而不是渲染完再裁掉最后几帧
+        for _ in range(4):
+            out = once(cap)
+            n = len(out["segments"]) + (1 if extra > 0 else 0)
+            over = out["estimated"] + extra + bud.enc_slack(n) - max_dur
+            if over <= 0:
+                break
+            cap -= over + 0.05
+            if cap < MIN_TAIL:
+                raise RuntimeError(
+                    f"时长约束无法同时满足：硬上限 {max_dur:g} 秒扣除包装 {extra:.1f} 秒和"
+                    f"编码余量后，放不下一段完整的结尾。请调高硬上限或缩短引导尾帧")
+        else:
+            raise RuntimeError(
+                f"在硬上限 {max_dur:g} 秒内找不到合适的结尾落点，请调高硬上限或缩短引导尾帧")
+        return out
+    return once(None)
 
 
 def from_keep(proj: dict, beats: list[dict], drop_ids: list[int],
               hook: dict | None, target: float = 360.0,
               end_hook: dict | None = None, end_t: float | None = None,
               lead: float = 0.0, tail_mode: str = "auto",
-              tail_fixed: float = 2.0, **kw) -> dict:
-    """用户在时间轴上点掉某些台词后，重切连续块（被点掉的地方断开）。"""
+              tail_fixed: float = 2.0, max_dur: float | None = None,
+              pack_extra: float = 0.0, **kw) -> dict:
+    """用户在时间轴上点掉某些台词后，重切连续块（被点掉的地方断开）。
+
+    max_dur 给出时，手动指定的结尾也不能让「剧情 + 包装」超过硬上限；
+    超了直接报错，由用户改点，不静默挪动已确认的切点。
+    """
     hook_seg = _hook_seg(proj, beats, hook, lead)
     hset = set(hook_seg["beats"]) if hook_seg else set()
     dset = {int(i) for i in drop_ids if int(i) not in hset}
@@ -800,14 +916,22 @@ def from_keep(proj: dict, beats: list[dict], drop_ids: list[int],
     if end_t is None:
         end_t = max(base + MIN_TAIL, base + max(MIN_TAIL, target))
     end_t = max(base + MIN_TAIL, min(proj["total"], float(end_t)))
+    max_dur = bud.norm_max(max_dur)
+    if max_dur is not None and end_t - base + float(pack_extra or 0.0) > max_dur:
+        raise RuntimeError(
+            f"手动调整后的结尾需要 {end_t - base:.1f} 秒剧情，加上包装 "
+            f"{float(pack_extra or 0.0):.1f} 秒会超过硬上限 {max_dur:g} 秒；"
+            "请把结尾改到更靠前的位置")
     win = [b for b in beats if base - 0.02 <= b["g1"] <= end_t + 0.02 and b["id"] not in hset]
     segs = _blocks(proj, base, end_t, drops, win)
     tail_cuts = _apply_tail_trim(proj, segs, tail_mode, tail_fixed, beats)
     out = _finalize(proj, hook_seg, segs, "手动调整后的结尾",
                     {"target": target, "drop_ids": sorted(dset),
                      "lead": lead, "tail_mode": tail_mode, "tail_cuts": tail_cuts,
-                     "win_ids": [b["id"] for b in win]})
+                     "win_ids": [b["id"] for b in win],
+                     "max_dur": max_dur, "pack_extra": float(pack_extra or 0.0)})
     out["from_keep"] = True
+    out["end_quality"] = "manual"
     out["end_style"] = "manual"
     return out
 
@@ -820,4 +944,11 @@ def restat(proj: dict, plan: dict) -> dict:
     plan["kept_ratio"] = round(total / max(1.0, proj["total"]), 4)
     plan["kept"] = kept
     plan["dropped"] = len(plan["segments"]) - kept
+    # 预算跟着实际保留的片段走：否则界面上的「最终预计」会比真实成片乐观
+    b = plan.get("budget")
+    if isinstance(b, dict):
+        mx = b.get("max_duration")
+        extra = float(b.get("pack_extra") or 0.0)
+        b["final"] = round(plan["estimated"] + extra, 2)
+        b["within"] = True if mx is None else b["final"] <= float(mx)
     return plan

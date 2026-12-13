@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import time
 from collections import OrderedDict
 from pathlib import Path
 
@@ -99,42 +100,99 @@ def hw_inject(args: list[str], allow_hw: bool = True) -> tuple[list[str], bool]:
     return list(args[:idx]) + pre + list(args[idx:]), True
 
 
-def _run_raw(args: list[str], timeout: int, check: bool) -> subprocess.CompletedProcess:
-    p = subprocess.run([ffmpeg(), "-hide_banner", "-nostdin", "-nostats", *args],
-                       capture_output=True, timeout=timeout,
-                       creationflags=CREATE_NO_WINDOW)
+def _run_raw(args: list[str], timeout: int, check: bool,
+             ctl=None) -> subprocess.CompletedProcess:
+    """执行 ffmpeg。
+
+    ctl 为空时走原来的 subprocess.run（行为一字不变）；
+    给了 ExportCtl 才换成 Popen，好让暂停（挂起子进程）和取消（终止子进程）
+    能真正作用到正在跑的 ffmpeg 上。
+    """
+    cmd = [ffmpeg(), "-hide_banner", "-nostdin", "-nostats", *args]
+    if ctl is None:
+        p = subprocess.run(cmd, capture_output=True, timeout=timeout,
+                           creationflags=CREATE_NO_WINDOW)
+        if check and p.returncode != 0:
+            err = p.stderr.decode("utf-8", "replace")
+            tail = "\n".join(err.strip().splitlines()[-8:])
+            raise RuntimeError(f"ffmpeg 执行失败：{tail}")
+        return p
+    return _run_ctl(cmd, timeout, check, ctl)
+
+
+def _run_ctl(cmd: list[str], timeout: int, check: bool,
+             ctl) -> subprocess.CompletedProcess:
+    """可暂停 / 可取消的 ffmpeg 执行。
+
+    超时按「实际运行时间」算：暂停期间不计入，否则暂停两分钟就会被判超时。
+    取消后统一抛 ExportCancelled，不冒成普通的 ffmpeg 失败。
+    """
+    from .exportctl import ExportCancelled
+
+    ctl.check()
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                            creationflags=CREATE_NO_WINDOW)
+    ctl.attach(proc)
+    deadline = time.time() + timeout
+    try:
+        while True:
+            try:
+                out, err = proc.communicate(timeout=0.2)
+                break
+            except subprocess.TimeoutExpired:
+                now = time.time()
+                if ctl.paused:
+                    deadline += 0.2       # 暂停时间不计入超时
+                    continue
+                if now > deadline:
+                    proc.kill()
+                    proc.communicate()
+                    raise subprocess.TimeoutExpired(cmd, timeout) from None
+    finally:
+        ctl.detach(proc)
+
+    if ctl.cancelled:
+        raise ExportCancelled()
+    p = subprocess.CompletedProcess(cmd, proc.returncode, out, err)
     if check and p.returncode != 0:
-        err = p.stderr.decode("utf-8", "replace")
-        tail = "\n".join(err.strip().splitlines()[-8:])
+        text = p.stderr.decode("utf-8", "replace")
+        tail = "\n".join(text.strip().splitlines()[-8:])
         raise RuntimeError(f"ffmpeg 执行失败：{tail}")
     return p
 
 
 def run(args: list[str], timeout: int = 3600, check: bool = True,
-        allow_hw: bool = True) -> subprocess.CompletedProcess:
+        allow_hw: bool = True, ctl=None) -> subprocess.CompletedProcess:
     """执行 ffmpeg；硬件解码失败时自动用软件重跑一次。
 
     关键判定：只有"硬件失败 + 软件成功"才算一次硬件故障并计入降级计数。
     两条都失败说明是命令本身的问题（路径、参数、坏文件），不误伤硬件状态。
+
+    ctl：导出任务的暂停 / 取消控制器（见 engine/exportctl.py）。为空时与旧版完全一致。
     """
     hw_args, used = hw_inject(args, allow_hw)
+    if ctl is not None:
+        ctl.check()
     if not used:
         # 只统计"确实在解码视频文件"的命令；probe(allow_hw=False)、
         # -version、concat -c copy 这类不算解码次数
         if allow_hw and _first_video_input(args) is not None:
             hwaccel.record_decode("software")
-        return _run_raw(args, timeout, check)
+        return _run_raw(args, timeout, check, ctl=ctl)
+    from .exportctl import ExportCancelled
     try:
-        p = _run_raw(hw_args, timeout, False)
+        p = _run_raw(hw_args, timeout, False, ctl=ctl)
+    except ExportCancelled:
+        raise                     # 取消不是硬件故障，别触发降级计数
     except subprocess.TimeoutExpired:
         hwaccel.report_failure("硬件解码超时")
         hwaccel.record_decode("software")
-        return _run_raw(args, timeout, check)
+        return _run_raw(args, timeout, check, ctl=ctl)
     if p.returncode == 0:
         hwaccel.record_decode("hardware")
         return p
     err = p.stderr.decode("utf-8", "replace")
-    p2 = _run_raw(args, timeout, False)
+    p2 = _run_raw(args, timeout, False, ctl=ctl)
     if p2.returncode == 0:
         hwaccel.report_failure(" / ".join(err.strip().splitlines()[-3:]) or f"rc={p.returncode}")
         hwaccel.record_decode("software")

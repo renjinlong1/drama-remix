@@ -35,6 +35,7 @@ const S = {
   auto: { deep: false, plan: null, topics: [], stats: null },
   hl: { plan: null, target: 600, endMode: 'auto', endKey: '', tail: 'auto' },
   target: 360, lead: 1, tailMode: 'auto', tailFixed: 2, efVideoDur: 0, jobTimer: null, saveTimer: null,
+  exporting: false, paused: false, cancelling: false,
 };
 
 /* ── 基础 ─────────────────────────────────────────── */
@@ -45,7 +46,12 @@ async function api(path, body, method = 'POST') {
   const t = await r.text();
   let d = null;
   try { d = t ? JSON.parse(t) : null; } catch (e) { d = { detail: t }; }
-  if (!r.ok) throw new Error((d && d.detail) || ('请求失败 ' + r.status));
+  if (!r.ok) {
+    const err = new Error((d && d.detail) || ('请求失败 ' + r.status));
+    err.status = r.status;
+    err.code = r.headers.get('X-Drama-Code') || '';
+    throw err;
+  }
   return d;
 }
 
@@ -115,13 +121,16 @@ function endScan() {
 }
 const PHASE_LABEL = { queued: '排队中', index: '分集与字幕', ocr: '画面字幕识别',
   acts: '画面动作扫描', analyze: '剧情分析', done: '完成', error: '出错' };
-function watchJob(onDone, onFail) {
+function watchJob(onDone, onFail, onCancel) {
   clearInterval(S.jobTimer);
   $('#globalbar').classList.add('on');
   S.jobTimer = setInterval(async () => {
     let j;
     try { j = await api('/api/job', undefined, 'GET'); } catch (e) { return; }
     const pct = j.progress || 0;
+    // 导出任务：按钮跟着后端状态走（暂停 / 继续 / 正在取消），
+    // 重复点、取消后再刷新都不会让界面和后端对不上
+    if (j.cancel_supported) exportUi(true, { paused: j.paused, cancelling: j.cancel_requested });
     $('#progBar').style.width = pct + '%';
     $('#globalbar').style.width = pct + '%';
     $('#pmsg').textContent = j.msg || '';
@@ -130,12 +139,21 @@ function watchJob(onDone, onFail) {
     if (S.scanPending && $('#impSub')) {
       $('#impSub').textContent = (PHASE_LABEL[j.phase] || '处理中') + ' · ' + (j.msg || '');
     }
-    if (j.state === 'done' || j.state === 'error') {
+    if (j.state === 'done' || j.state === 'error' || j.state === 'cancelled') {
       clearInterval(S.jobTimer);
       endScan();
       impHide();
       $('#globalbar').classList.remove('on');
-      $('#progBar').style.width = j.state === 'done' ? '100%' : '0';
+      exportUi(false);
+      // 取消停在当前进度上，不装成 100%，也不清零——用户能看到停在哪
+      $('#progBar').style.width = j.state === 'done' ? '100%'
+        : (j.state === 'cancelled' ? pct + '%' : '0');
+      if (j.state === 'cancelled') {
+        $('#pmsg').textContent = j.msg || '已取消，未保留未完成文件';
+        toast('已取消导出：未完成的文件已删除');
+        onCancel && onCancel();
+        return;
+      }
       if (j.state === 'error') {
         $('#pmsg').textContent = '出错：' + j.msg;
         toast(j.msg, true);
@@ -454,6 +472,36 @@ function renderStats() {
           (c.by === 'card-low' ? '（超上限）' : '')).join('\n');
       }
     }
+    // 最终文件时长预算：剧情 + 包装净增 vs 硬上限（单位统一为秒）
+    const bud = pl.budget;
+    const sRow = $('#budStoryRow'), pRow = $('#budPackRow'), fRow = $('#budFinalRow');
+    if (sRow && pRow && fRow) {
+      if (bud) {
+        const mx = bud.max_duration;
+        $('#budStoryVal').textContent = pl.estimated.toFixed(1) + ' 秒';
+        $('#budPackVal').textContent = (bud.pack_extra > 0
+          ? '+' + bud.pack_extra.toFixed(1) + ' 秒（引导尾帧）' : '0 秒');
+        $('#budFinalVal').textContent = bud.final.toFixed(1) + ' 秒' +
+          (mx == null ? ' / 不设上限' : ' / ' + mx + ' 秒' + (bud.within ? ' ✓' : ' ✗ 超限'));
+        $('#budFinalVal').style.color = (mx != null && !bud.within) ? '#ff8a7a' : '';
+        sRow.hidden = pRow.hidden = fRow.hidden = false;
+      } else {
+        sRow.hidden = pRow.hidden = fRow.hidden = true;
+      }
+    }
+    const rRow = $('#budRealRow');
+    if (rRow) {
+      if (S.lastReal) {
+        const c = S.lastReal.check || {};
+        $('#budRealVal').textContent = S.lastReal.duration.toFixed(2) + ' 秒' +
+          (c.max_duration == null ? '' :
+            '（上限 ' + c.max_duration + ' 秒' + (c.ok ? '，合规' : '，超限') + '）');
+        $('#budRealVal').style.color = (c.max_duration != null && !c.ok) ? '#ff8a7a' : '';
+        rRow.hidden = false;
+      } else {
+        rRow.hidden = true;
+      }
+    }
   } else {
     // 方案被清掉（换了一批钩子 / 换项目）时，别把旧方案的数字留在面板上
     ['#keepRatio', '#segCount', '#planEps', '#planSpan', '#planEnd'].forEach((s) => {
@@ -463,6 +511,9 @@ function renderStats() {
     const pe = $('#planEnd'); if (pe) pe.style.color = '';
     const tr = $('#tailCutRow'); if (tr) tr.hidden = true;
     const dr = $('#durNoteRow'); if (dr) dr.hidden = true;
+    ['#budStoryRow', '#budPackRow', '#budFinalRow', '#budRealRow'].forEach((s) => {
+      const el = $(s); if (el) el.hidden = true;
+    });
   }
 }
 
@@ -930,11 +981,11 @@ async function bendOpenInner() {
   $('#bendSub').textContent = '正在按各开头计算可用的结尾候选…';
   $('#bendBody').innerHTML = '<div class="empty">正在计算…</div>';
   const rs = await Promise.all(list.map((v) =>
-      api('/api/plan/ends', {
+      api('/api/plan/ends', Object.assign({
         hook: { g0: v.g0, g1: v.g1 },
         target: S.target, hook_lead: S.lead, tightness: S.tightness,
         tail_mode: S.tailMode, tail_fixed: S.tailFixed,
-      }).catch(() => ({ ends: [], error: '算不出来' }))));
+      }, planBudgetOpts())).catch(() => ({ ends: [], error: '算不出来' }))));
   bendCtx = { list, counts, errs: rs.map((r) => r.error || '') };
   S.bendCands = {};
   list.forEach((v, i) => { S.bendCands[v.k] = rs[i].ends || []; });
@@ -1897,6 +1948,8 @@ function applyPlan(pl) {
   S.plan = pl;
   S.win = new Set(pl.beats_win || pl.beats_keep || []);
   S.drop = new Set(pl.beats_drop || []);
+  clearPlanStale();      // 新方案就是按当前包装 / 硬上限算的
+  S.lastReal = null;
   renderStats();
   renderHookBox();   // 成片起点 / 顺接范围跟着方案走
   renderEnds();   // 结尾候选跟着顺剪范围走
@@ -1907,7 +1960,7 @@ async function makePlan(silent) {
   if (!S.ready) return;
   if (!S.beats.length) return;  // 无字幕项目：不生成方案（界面已提示）
   try {
-    const pl = await api('/api/plan', {
+    const pl = await api('/api/plan', Object.assign({
       target: S.target,
       hook: S.hook ? { g0: S.hook.g0, g1: S.hook.g1 } : null,
       end_hook: S.endhook ? { g0: S.endhook.g0, g1: S.endhook.g1 } : null,
@@ -1915,7 +1968,7 @@ async function makePlan(silent) {
       tightness: S.tightness,
       hook_lead: S.lead,
       tail_mode: S.tailMode, tail_fixed: S.tailFixed,
-    });
+    }, planBudgetOpts()));
     applyPlan(pl);
     if (!silent) {
       let t = '顺剪：' + fmt(pl.estimated) + ' / 目标 ' + fmt(S.target) + ' · ' + pl.end_reason;
@@ -1931,13 +1984,13 @@ function scheduleSave() {
   S.saveTimer = setTimeout(async () => {
     if (!S.plan || !S.ready) return;
     try {
-      const pl = await api('/api/plan/beats', {
+      const pl = await api('/api/plan/beats', Object.assign({
         beats_drop: Array.from(S.drop),
         hook: S.hook ? { g0: S.hook.g0, g1: S.hook.g1 } : null,
         target: S.target,
         hook_lead: S.lead,
         tail_mode: S.tailMode, tail_fixed: S.tailFixed,
-      });
+      }, planBudgetOpts()));
       applyPlan(pl);
     } catch (e) { toast(e.message, true); }
   }, 320);
@@ -2528,7 +2581,28 @@ function packOpts() {
     end_frame: S.endframe, end_frame_dur: parseFloat($('#efDur').value) || 2.5,
     overlay: S.overlay, overlay_opacity: parseFloat($('#ovOpacity').value) || 1,
     template_on_endframe: $('#efTemplate').checked,
+    // 最终文件硬上限（秒）：留空 = 不设，行为与旧版一致
+    max_duration: parseFloat($('#maxDur').value) || null,
   };
+}
+
+/* 方案阶段也要按「当前界面上的包装 + 硬上限」算账：
+   先出方案、后换一个 5 秒的视频尾帧，旧方案就会凭空多出几秒。 */
+function planBudgetOpts() {
+  const o = packOpts();
+  return { end_frame: o.end_frame, end_frame_dur: o.end_frame_dur,
+           max_duration: o.max_duration };
+}
+
+/* 包装 / 硬上限变了而方案还是旧的：不静默换点，标出来让用户重新预览 */
+function markPlanStale() {
+  if (!S.plan) return;
+  S.planStale = true;
+  const el = $('#planStale'); if (el) el.hidden = false;
+}
+function clearPlanStale() {
+  S.planStale = false;
+  const el = $('#planStale'); if (el) el.hidden = true;
 }
 
 async function previewCard(kind) {
@@ -2556,6 +2630,7 @@ function bindUpload(boxSel, inputSel, key) {
       box.classList.add('has');
       if (key === 'endframe') {
         await applyEndframe(r.path);
+        markPlanStale();    // 换了尾帧：旧方案的时长预算不再成立
       } else {
         box.style.backgroundImage = 'url(/api/file?p=' + encodeURIComponent(r.path) + ')';
       }
@@ -2595,7 +2670,84 @@ async function applyEndframe(path) {
 bindUpload('#logoBox', '#logoFile', 'logo');
 bindUpload('#efBox', '#efFile', 'endframe');
 bindUpload('#ovBox', '#ovFile', 'overlay');
-$('#efDur').oninput = () => { if (!$('#efDur').disabled) renderStats(); };
+$('#efDur').oninput = () => {
+  if ($('#efDur').disabled) return;
+  markPlanStale();      // 尾帧时长变了：方案要按新的时长重新算
+  renderStats();
+};
+const maxDurEl = $('#maxDur');
+if (maxDurEl) {
+  maxDurEl.oninput = () => { markPlanStale(); renderStats(); };
+}
+const replanBtn = $('#btnReplan');
+if (replanBtn) {
+  replanBtn.onclick = () => { makePlan(); };
+}
+
+/* ── 导出控制：暂停 / 继续 / 取消 ─────────────────── */
+function exportUi(on, opt) {
+  const ctrl = $('#expCtrl'), pause = $('#btnPause'), cancel = $('#btnCancel');
+  S.exporting = !!on;
+  if (!ctrl) return;
+  if (!on) {
+    ctrl.hidden = true;
+    S.paused = false;
+    S.cancelling = false;
+    if (pause) { pause.textContent = '暂停导出'; pause.disabled = false; }
+    if (cancel) { cancel.textContent = '取消导出'; cancel.disabled = false; }
+    $('#btnRender').disabled = false;
+    return;
+  }
+  opt = opt || {};
+  const cancelling = !!opt.cancelling;
+  S.paused = !!opt.paused && !cancelling;
+  S.cancelling = cancelling;
+  ctrl.hidden = false;
+  $('#btnRender').disabled = true;
+  if (pause) {
+    pause.textContent = cancelling ? '正在取消…' : (S.paused ? '继续导出' : '暂停导出');
+    pause.disabled = cancelling;
+  }
+  if (cancel) {
+    cancel.textContent = cancelling ? '正在取消…' : '取消导出';
+    cancel.disabled = cancelling;
+  }
+}
+
+$('#btnPause').onclick = async () => {
+  const btn = $('#btnPause');
+  if (!S.exporting || S.cancelling || btn.disabled) return;
+  btn.disabled = true;
+  const want = !S.paused;
+  try {
+    const r = await api('/api/job/pause', { paused: want });
+    S.paused = !!r.paused;
+    btn.textContent = S.paused ? '继续导出' : '暂停导出';
+    $('#pmsg').textContent = (r.job && r.job.msg) ||
+      (S.paused ? '已暂停（当前片段编完生效）' : '继续导出…');
+  } catch (e) {
+    toast(e.message, true);   // 已结束 / 非导出任务：说清楚，不假装暂停成功
+  } finally {
+    btn.disabled = S.cancelling;
+  }
+};
+
+$('#btnCancel').onclick = async () => {
+  if (!S.exporting || S.cancelling) return;
+  const hint = S.paused
+    ? '当前处于暂停状态。取消后会删除未完成的文件，不会记为完成。'
+    : '会立即停止并删除未完成的文件；已经出好的成片不受影响。';
+  if (!confirm('取消这次导出？\n\n' + hint)) return;
+  try {
+    await api('/api/job/cancel', {});
+    S.paused = false;
+    S.cancelling = true;
+    exportUi(true, { cancelling: true });
+    $('#pmsg').textContent = '正在取消，未完成文件会被删除…';
+  } catch (e) {
+    toast(e.message, true);
+  }
+};
 
 /* ── 出片：单条 / 批量，同一个按钮自动切换 ────────── */
 /* 候选卡片右下设过 −N+ 条数 → 批量；一个都没设 → 单条顺剪 */
@@ -2605,7 +2757,7 @@ $('#btnRender').onclick = async () => {
   if (!batch && !S.plan) { toast('先生成顺剪方案', true); return; }
   $('#out').innerHTML = '';
   $('#btnShowOut').hidden = true;
-  $('#btnRender').disabled = true;
+  exportUi(true, {});
   const base = Object.assign(packOpts(), {
     logo: S.logo, logo_pos: $('#logoPos').value,
     outdir: S.outdir, outdir_sub: !$('#bFlat').checked,
@@ -2633,8 +2785,9 @@ $('#btnRender').onclick = async () => {
         $('#btnRender').disabled = false;
         if (!res) return;
         const errBlock = (res.errors && res.errors.length)
-          ? '<div class="empty warn" style="margin-top:8px"><div>有 ' + res.errors.length +
-            ' 条没出片：</div><div class="tipline">' +
+          ? '<div class="empty warn" style="margin-top:8px"><div>请求 ' +
+            (res.requested || '?') + ' 条，实出 ' + res.results.length + ' 条；有 ' +
+            res.errors.length + ' 条没出片：</div><div class="tipline">' +
             res.errors.map((e) => '开头' + e.hook + ' 第' + e.copy + '条：' + esc(e.msg)).join('<br>') +
             '</div></div>'
           : '';
@@ -2648,17 +2801,34 @@ $('#btnRender').onclick = async () => {
         if (res.dir) showOutDir(res.dir);
         $('#btnShowOut').hidden = false;
         $('#btnShowOut').textContent = '查看本批成片（' + res.results.length + ' 条）';
-        toast('批量完成：' + res.count + ' / ' + expect + ' 条成片，已存到本地文件夹');
+        // 请求了几条、实际出了几条、少的为什么少——不靠少报失败抬高数量
+        const req = res.requested || expect;
+        const short = req - res.results.length;
+        toast('批量完成：请求 ' + req + ' 条，实出 ' + res.results.length + ' 条' +
+          (short > 0 ? '（少 ' + short + ' 条，原因见出片区）' : '') +
+          '，已存到本地文件夹', short > 0);
+        if (res.results.length) {
+          const r0 = res.results[0];
+          S.lastReal = { duration: r0.duration, check: r0.duration_check || {} };
+          renderStats();
+        }
       });
     } else {
       await apiStart('/api/render', base, '出片');
       watchJob((res) => {
         $('#btnRender').disabled = false;
         if (!res) return;
+        // 渲染后 ffprobe 实测的最终文件时长（如实显示，不四舍五入判合规）
+        S.lastReal = { duration: res.duration, check: res.duration_check || {} };
+        renderStats();
+        const ck = res.duration_check || {};
+        const real = ck.max_duration == null ? ''
+          : ' · 实测 ' + res.duration.toFixed(2) + 's / 上限 ' + ck.max_duration + 's' +
+            (ck.ok ? '（合规）' : '（超限）');
         $('#out').innerHTML =
           '<video src="/api/video?path=' + encodeURIComponent(res.video) + '" controls></video>' +
           '<div class="oi"><span>' + (res.name ? esc(res.name) + ' · ' : '') +
-            fmt(res.duration) + ' · ' + res.width + '×' + res.height + '</span>' +
+            fmt(res.duration) + real + ' · ' + res.width + '×' + res.height + '</span>' +
           '<span>' + res.size_mb + ' MB</span></div>';
         if (res.dir) showOutDir(res.dir);
         $('#btnShowOut').hidden = false;
@@ -2667,7 +2837,13 @@ $('#btnRender').onclick = async () => {
       });
     }
   } catch (e) {
-    $('#btnRender').disabled = false;
+    exportUi(false);
+    if (e.status === 409) {
+      // 包装 / 硬上限 / 人工改点让方案对不上账：不静默换点，让用户重新预览
+      markPlanStale();
+      toast('方案需更新：' + e.message, true);
+      return;
+    }
     toast(e.message, true);
   }
 };

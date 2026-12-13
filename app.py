@@ -27,6 +27,8 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from engine import analyze as analyzemod
+from engine import budget as budmod
+from engine.exportctl import ExportCancelled, ExportCtl
 from engine import autocut as autocutmod
 from engine import ffmpegx, hlcut, hwaccel, multimodal as mmmod, naming, ocrsubs, pack
 from engine import plan as planmod
@@ -102,31 +104,73 @@ def _clean_stale_work():
 
 
 # ── 任务 ────────────────────────────────────────────────────────────
+# 只有导出类任务支持暂停 / 取消：导入、OCR、动作扫描没有"半成品文件"的概念，
+# 也停不到一个干净的边界上，所以不给它们开这个口子。
+EXPORT_KINDS = {"render", "batch", "autocut", "autocut_batch", "highlight"}
+
+_JOB_CTL: ExportCtl | None = None
+
+
+def _job_ctl() -> ExportCtl | None:
+    with LOCK:
+        return _JOB_CTL
+
+
+def _render_out(p: dict, pl: dict, out, opts: dict, emit, ctl) -> dict:
+    """渲染统一出口：没有控制器时保持旧调用方式（5 个参数）。"""
+    if ctl is None:
+        return rendermod.render(p, pl, out, opts, emit)
+    return rendermod.render(p, pl, out, opts, emit, ctl=ctl)
+
+
 def _job_start(kind: str):
+    global _JOB_CTL
     with LOCK:
         if STATE["job"] and STATE["job"]["state"] == "running":
             raise HTTPException(409, "有任务正在跑，等它完成")
+        ctl = ExportCtl() if kind in EXPORT_KINDS else None
+        _JOB_CTL = ctl
         STATE["job"] = {"kind": kind, "state": "running", "progress": 0,
                         "phase": "queued", "msg": "准备中", "result": None,
-                        "t0": time.time()}
+                        "t0": time.time(),
+                        "paused": False, "cancel_requested": False,
+                        "cancel_supported": ctl is not None}
 
 
 def _job_emit(pct: float, msg: str, phase: str = ""):
-    if STATE["job"]:
-        STATE["job"]["progress"] = round(max(0, min(100, pct)), 1)
-        STATE["job"]["msg"] = msg
-        if phase:
-            STATE["job"]["phase"] = phase
+    if not STATE["job"]:
+        return
+    # 暂停期间不再让管线刷进度：否则「已暂停」会被下一句 "剪辑片段 3/8" 盖掉
+    if STATE["job"].get("paused") or STATE["job"].get("cancel_requested"):
+        return
+    STATE["job"]["progress"] = round(max(0, min(100, pct)), 1)
+    STATE["job"]["msg"] = msg
+    if phase:
+        STATE["job"]["phase"] = phase
 
 
 def _job_done(result=None, err: str | None = None):
+    global _JOB_CTL
     if not STATE["job"]:
         return
+    _JOB_CTL = None
+    STATE["job"].update(paused=False, cancel_requested=False)
     if err:
         STATE["job"].update(state="error", msg=err, progress=100, phase="error")
     else:
-        STATE["job"].update(state="done", progress=100, msg="完成", phase="done",
+        STATE["job"].update(state="done", msg="完成", progress=100, phase="done",
                             result=result)
+
+
+def _job_cancelled():
+    """取消是正常收尾，不是失败：重开导出时不该看到一条红色报错。"""
+    global _JOB_CTL
+    if not STATE["job"]:
+        return
+    STATE["job"].update(state="cancelled", phase="cancelled", result=None,
+                        paused=False, cancel_requested=False,
+                        msg="已取消，未保留未完成文件")
+    _JOB_CTL = None
 
 
 def _bg(fn, *a, **kw):
@@ -134,6 +178,8 @@ def _bg(fn, *a, **kw):
         try:
             r = fn(*a, **kw)
             _job_done(result=r)
+        except ExportCancelled:
+            _job_cancelled()
         except Exception as e:  # noqa: BLE001
             _job_done(err=str(e))
     threading.Thread(target=run, daemon=True).start()
@@ -807,6 +853,18 @@ def _restore_last_project():
         return
 
 
+def _simple_guard(plan: dict, body: dict, what: str) -> None:
+    """混剪 / 高光的渲染前校验：这两类方案出片前刚生成，只需核对最终时长。"""
+    mx = budmod.norm_max(body.get("max_duration"))
+    if mx is None:
+        return
+    b = budmod.summary(plan.get("estimated") or 0.0, _pack_opts(body, ""), None)
+    if not b["within"]:
+        raise HTTPException(400, f"{what}预计成片 {b['final']:.1f} 秒（剧情 {b['story']:.1f} + "
+                                 f"包装 {b['pack_extra']:.1f}），超过硬上限 {mx:g} 秒；"
+                                 "请缩短目标时长或引导尾帧")
+
+
 @app.post("/api/plan")
 def make_plan(body: dict = Body(...)):
     with LOCK:
@@ -823,6 +881,7 @@ def make_plan(body: dict = Body(...)):
     hook = body.get("hook")
     end_hook = body.get("end_hook")
     tm, tf = _to_tail(body)
+    md, extra, strict = _plan_budget(body)
     try:
         pl = planmod.build(p, a["beats"], target=target, hook=hook,
                            end_hook=end_hook,
@@ -830,7 +889,8 @@ def make_plan(body: dict = Body(...)):
                            tightness=_to_num(body.get("tightness"), 0.0),
                            end_ep=_to_int(body.get("end_ep")),
                            lead=_to_lead(body.get("hook_lead")),
-                           tail_mode=tm, tail_fixed=tf)
+                           tail_mode=tm, tail_fixed=tf,
+                           max_dur=md, pack_extra=extra, strict_hook=strict)
     except RuntimeError as e:
         # 开头太靠后、没有可用剧情这类问题，是用户能改的，给 400 而不是 500
         raise HTTPException(400, str(e)) from None
@@ -860,13 +920,15 @@ def plan_ends(body: dict = Body(...)):
         raise HTTPException(400, "目标时长请填 1-15 分钟")
     try:
         tm, tf = _to_tail(body)
+        md, extra, _strict = _plan_budget(body)
         pl = planmod.build(p, a["beats"], target=target, hook=body.get("hook"),
                            tightness=_to_num(body.get("tightness"), 0.0),
                            lead=_to_lead(body.get("hook_lead")),
-                           tail_mode=tm, tail_fixed=tf)
+                           tail_mode=tm, tail_fixed=tf, max_dur=md, pack_extra=extra)
     except RuntimeError as e:
         return {"ends": [], "error": str(e)}
-    return {"ends": pl.get("end_cands", [])}
+    return {"ends": pl.get("end_cands", []),
+            "budget": pl.get("budget"), "end_quality": pl.get("end_quality")}
 
 
 def _to_int(v):
@@ -934,8 +996,10 @@ def plan_beats(body: dict = Body(...)):
     tm, tf = _to_tail({"tail_mode": body.get("tail_mode", (pl or {}).get("tail_mode")),
                        "tail_fixed": body.get("tail_fixed", 2.0)})
     try:
+        md, extra, _strict = _plan_budget(body)
         newpl = planmod.from_keep(p, a["beats"], drop, hook, target, end_t=end_t,
-                                  lead=lead, tail_mode=tm, tail_fixed=tf)
+                                  lead=lead, tail_mode=tm, tail_fixed=tf,
+                                  max_dur=md, pack_extra=extra)
     except RuntimeError as e:
         raise HTTPException(400, str(e)) from None
     planmod.restat(p, newpl)
@@ -963,7 +1027,30 @@ def _pack_opts(body: dict, title: str) -> dict:
         "end_frame": body.get("end_frame", ""),
         "end_frame_dur": _to_num(body.get("end_frame_dur"), 2.5),
         "template_on_endframe": bool(body.get("template_on_endframe", False)),
+        # 最终文件硬上限（秒）：留空 = 不设，行为与旧版一致
+        "max_duration": _to_num(body.get("max_duration")),
     }
+
+
+def _plan_budget(body: dict) -> tuple[float | None, float, bool]:
+    """方案阶段用到的时长预算：(硬上限, 包装净增, 是否严格要求可靠尾钩)。
+
+    方案必须按「当前界面上的包装」算账：先出方案、后换一个 5 秒的视频尾帧，
+    旧方案就会凭空多出几秒。所以生成方案时也读同一份包装参数。
+    """
+    return (budmod.norm_max(body.get("max_duration")), budmod.pack_extra(_pack_opts(body, "")),
+            bool(body.get("strict_hook", False)))
+
+
+def _budget_guard(plan: dict, body: dict) -> dict:
+    """渲染前校验：包装 / 人工删拍 / 指定尾钩是否改变了预算。不通过直接 409。"""
+    r = budmod.precheck(plan, _pack_opts(body, ""))
+    if not r.get("ok"):
+        # 409 = 方案和当前包装 / 上限对不上；前端凭响应头识别后重新生成方案，
+        # 不静默换点，让用户重新预览
+        raise HTTPException(409, r.get("msg") or "方案需更新",
+                            headers={"X-Drama-Code": str(r.get("code") or "plan_needs_update")})
+    return r
 
 
 def _safe_name(title: str) -> str:
@@ -1212,10 +1299,12 @@ def autocut_render(body: dict = Body(...)):
         if out.exists():
             out = outdir / f"{safe}_{random.randint(1, 999)}.mp4"
     opts = _pack_opts(body, title)
+    _simple_guard(pl, body, "自动混剪方案")
     _job_start("autocut")
 
     def work():
-        r = rendermod.render(p, pl, str(out), opts, _job_emit)
+        ctl = _job_ctl()
+        r = _render_out(p, pl, str(out), opts, _job_emit, ctl)
         r.update(dir=str(outdir), name=out.name, mode="auto_remix")
         return r
 
@@ -1250,6 +1339,7 @@ def autocut_batch(body: dict = Body(...)):
     tpl = _name_tpl(body)
     namer = naming.Namer(outdir, tpl) if tpl else None
 
+    _simple_guard({"estimated": 0.0}, body, "自动混剪方案")   # 先校验包装本身放得下
     _job_start("autocut_batch")
     with LOCK:
         STATE["job"]["items"] = [{
@@ -1268,8 +1358,11 @@ def autocut_batch(body: dict = Body(...)):
                     break
 
     def work():
+        ctl = _job_ctl()
         results, errors = [], []
         for k, pl in enumerate(plans):
+            if ctl is not None:
+                ctl.check()          # 取消后不再开新的一条；暂停在条与条之间生效
             i, name = pl["index"], pl["name"]
             base_pct = k / n * 100.0
             set_item(i, state="building", msg="生成方案")
@@ -1295,6 +1388,7 @@ def autocut_batch(body: dict = Body(...)):
                     out = outdir / f"{safe}__{tag}.mp4"
                     if out.exists():
                         out = outdir / f"{safe}__{tag}_{random.randint(1, 999)}.mp4"
+                _simple_guard(plan, body, f"方案{i}「{name}」")
                 set_item(i, state="rendering", out=str(out), msg="渲染中")
 
                 def emit(pct: float, msg: str, _i=i, _name=name, _base=base_pct):
@@ -1302,8 +1396,8 @@ def autocut_batch(body: dict = Body(...)):
                               f"方案{_i}「{_name}」· {msg}", "render")
                     set_item(_i, pct=round(max(0.0, min(100.0, pct)), 1), msg=msg)
 
-                rr = rendermod.render(p, plan, str(out),
-                                      {**opts, "title": f"{title} · {name}"}, emit)
+                rr = _render_out(p, plan, str(out),
+                                 {**opts, "title": f"{title} · {name}"}, emit, ctl)
                 results.append({
                     "plan": i, "name": name, "out": rr["video"], "file": out.name,
                     "duration": rr.get("duration"), "size_mb": rr.get("size_mb"),
@@ -1314,6 +1408,9 @@ def autocut_batch(body: dict = Body(...)):
                 set_item(i, state="done", pct=100, msg="完成",
                          duration=rr.get("duration"), size_mb=rr.get("size_mb"))
                 _job_emit((k + 1) / n * 100.0, f"方案{i}「{name}」· 完成", "render")
+            except ExportCancelled:
+                set_item(i, state="cancelled", msg="已取消")
+                raise                # 取消是整批结束，不是「这条失败」
             except Exception as e:  # noqa: BLE001 单条失败不能拖垮整批
                 msg = str(e)[:200]
                 errors.append({"plan": i, "name": name, "error": msg})
@@ -1423,10 +1520,12 @@ def highlight_render(body: dict = Body(...)):
         "audio_kbps": int(bit.get("audio_kbps") or 96),
         "max_size_mb": float(bit.get("max_size_mb") or 400),
     })
+    _simple_guard(pl, body, "高光剪辑方案")
     _job_start("highlight")
 
     def work():
-        r = rendermod.render(p, pl, str(out), opts, _job_emit)
+        ctl = _job_ctl()
+        r = _render_out(p, pl, str(out), opts, _job_emit, ctl)
         r.update(dir=str(outdir), name=out.name, mode="highlight_cut")
         return r
 
@@ -1454,12 +1553,15 @@ def render(body: dict = Body(...)):
         if out.exists():
             out = outdir / f"{safe}_{random.randint(1, 999)}.mp4"
     opts = _pack_opts(body, title)
+    _budget_guard(pl, body)      # 包装 / 硬上限 / 人工删拍变了 → 409 方案需更新
     _job_start("render")
 
     def work():
-        r = rendermod.render(p, pl, str(out), opts, _job_emit)
+        ctl = _job_ctl()
+        r = _render_out(p, pl, str(out), opts, _job_emit, ctl)
         r["dir"] = str(outdir)
         r["name"] = out.name
+        r["budget"] = budmod.summary(pl.get("estimated") or 0.0, opts, pl)
         return r
 
     _bg(work)
@@ -1495,6 +1597,7 @@ def batch(body: dict = Body(...)):
     end_ep = _to_int(body.get("end_ep"))
     lead = _to_lead(body.get("hook_lead"))
     tm, tf = _to_tail(body)
+    md, extra, strict = _plan_budget(body)
     title = (body.get("title") or p["name"]).strip()
     safe = _safe_name(title)
     tpl = _name_tpl(body)
@@ -1513,10 +1616,16 @@ def batch(body: dict = Body(...)):
     _job_start("batch")
 
     def work():
+        ctl = _job_ctl()
         results = []
         errors = []
         total_jobs = len(jobs)
+        # 每个开头已经出过的结尾落点（整剧时间，秒）：同一开头轮换出的结尾如果和
+        # 已出的一样，就只是「换个切法」而不是「另一个结尾」，不拿来凑条数
+        ends_done: dict[int, list[float]] = {}
         for idx, (hi, k, n, hook, end_pick) in enumerate(jobs):
+            if ctl is not None:
+                ctl.check()          # 取消后不再开下一条；暂停在条与条之间生效
             # 第 1 条用标准方案；第 k 条 vary=k-1：结尾强制轮换到第 k 优候选，
             # 而不是靠随机碰运气（随机大多落回 top1，两条就一模一样了）。
             # 本条指定了结尾（批量结尾指定面板）→ 用 point 模式精确卡到那里
@@ -1537,12 +1646,33 @@ def batch(body: dict = Body(...)):
                                    jitter=jitter if seed else 0.0,
                                    tightness=tightness,
                                    end_ep=end_ep, vary=k - 1, lead=lead,
-                                   tail_mode=tm, tail_fixed=tf)
+                                   tail_mode=tm, tail_fixed=tf,
+                                   max_dur=md, pack_extra=extra,
+                                   strict_hook=strict and not eh_k)
             except Exception as e:  # noqa: BLE001  单个开头排不出方案，跳过别拖垮整批
-                errors.append({"hook": hi, "copy": k, "msg": str(e)})
+                errors.append({"hook": hi, "copy": k, "msg": str(e), "code": "no_plan"})
                 print(f"[batch] 开头{hi} 第{k}条 跳过：{e}", flush=True)
                 continue
             planmod.restat(p, pl)
+            end_g1 = float((pl.get("to") or {}).get("g1") or 0.0)
+            done = ends_done.setdefault(hi, [])
+            if k > 1 and any(abs(end_g1 - x) < 2.0 for x in done):
+                msg = (f"没有第 {k} 个不同的合规结尾：这个开头在时长范围内只有 "
+                       f"{len(done)} 个可用落点，其余会重复或超出时长约束，这条不出")
+                errors.append({"hook": hi, "copy": k, "msg": msg,
+                               "code": "no_more_endings", "available": len(done)})
+                print(f"[batch] 开头{hi} 第{k}条 跳过：{msg}", flush=True)
+                continue
+            if k > 1 and md is not None and pl.get("end_quality") == "fallback":
+                # 设了硬上限时，「超出目标时长窗口的兜底落点」不算合规结尾：
+                # 宁可少出一条并说明原因，也不拿一条明显偏短的片子凑数。
+                msg = (f"没有第 {k} 个合规结尾：其余落点都超出目标时长窗口"
+                       f"（只有 {len(done)} 个在窗口内），这条不出")
+                errors.append({"hook": hi, "copy": k, "msg": msg,
+                               "code": "no_more_endings", "available": len(done)})
+                print(f"[batch] 开头{hi} 第{k}条 跳过：{msg}", flush=True)
+                continue
+            done.append(end_g1)
             with LOCK:
                 STATE["plan"] = pl
             # 序号按「实际开始渲染」的顺序发：方案排不出来的那条不占号，
@@ -1554,9 +1684,12 @@ def batch(body: dict = Body(...)):
                           f"开头{_hi} · 第{_k}/{_n}条 · {msg}")
 
             try:
-                r = rendermod.render(p, pl, str(out), opts, emit)
+                r = _render_out(p, pl, str(out), opts, emit, ctl)
+            except ExportCancelled:
+                raise                # 取消是整批结束，不是「这条渲染失败」
             except Exception as e:  # noqa: BLE001  单条渲染失败，别把整批带下去
-                errors.append({"hook": hi, "copy": k, "msg": f"渲染失败：{e}"})
+                errors.append({"hook": hi, "copy": k, "msg": f"渲染失败：{e}",
+                               "code": "render_failed"})
                 print(f"[batch] 开头{hi} 第{k}条 渲染失败：{e}", flush=True)
                 continue
             # 指定的结尾若离目标时长太远会被引擎退回自动，这里按实际落点如实标注
@@ -1565,11 +1698,18 @@ def batch(body: dict = Body(...)):
             results.append({"video": r["video"], "duration": r["duration"],
                             "size_mb": r["size_mb"], "hook": hi, "copy": k,
                             "name": out.name,
+                            "duration_check": r.get("duration_check"),
                             "from": pl.get("from"), "to": pl.get("to"),
                             "end_reason": pl.get("end_reason"),
+                            "end_quality": pl.get("end_quality"),
                             "end_spec": spec_used})
         return {"count": len(results), "results": results, "errors": errors,
-                "dir": str(outdir), "total": total_jobs}
+                "dir": str(outdir), "total": total_jobs,
+                # 可出数量与缺少原因分开报：请求了几条、实际出了几条、每条为什么没出
+                "requested": total_jobs, "produced": len(results),
+                "skipped": [{"hook": e["hook"], "copy": e["copy"],
+                             "reason": e.get("code") or "no_plan"} for e in errors],
+                "budget": budmod.summary(0.0, opts, None)}
 
     _bg(work)
     return {"ok": True, "total": len(jobs), "dir": str(outdir)}
@@ -1599,6 +1739,62 @@ def reveal(body: dict = Body(...)):
 @app.get("/api/job")
 def job():
     return STATE["job"] or {"state": "idle", "progress": 0, "msg": ""}
+
+
+def _export_job() -> tuple[dict, ExportCtl]:
+    """取当前导出任务 + 控制器；不是导出任务 / 已经结束就给出可读原因。"""
+    with LOCK:
+        j = STATE.get("job") or {}
+        ctl = _JOB_CTL
+    if not j or j.get("state") != "running":
+        raise HTTPException(400, "当前没有正在进行的任务")
+    if j.get("kind") not in EXPORT_KINDS:
+        raise HTTPException(400, "只有导出任务支持暂停 / 取消；导入、识别和扫描请等它跑完")
+    if ctl is None:
+        raise HTTPException(409, "任务正在收尾，已无法暂停 / 取消")
+    return j, ctl
+
+
+@app.post("/api/job/pause")
+def job_pause(body: dict = Body(default={})):
+    """暂停 / 继续导出。body: {"paused": true|false}。
+
+    暂停在片段边界生效（当前片段编完才停住），继续后接着往下走；
+    重复点暂停 / 继续是幂等的，返回 changed=false。
+    """
+    body = body if isinstance(body, dict) else {}
+    paused = bool(body.get("paused", True))
+    j, ctl = _export_job()
+    changed = ctl.pause() if paused else ctl.resume()
+    with LOCK:
+        cur = STATE.get("job")
+        if not cur or cur is not j:
+            raise HTTPException(409, "任务状态已变化，请刷新后再试")
+        cur["paused"] = paused
+        if paused:
+            cur["msg"] = "已暂停（当前片段编完生效）· 点「继续导出」恢复"
+        elif changed:
+            cur["msg"] = "继续导出…"
+        snap = dict(cur)
+    return {"ok": True, "paused": paused, "changed": changed, "job": snap}
+
+
+@app.post("/api/job/cancel")
+def job_cancel():
+    """取消导出：终止正在跑的 ffmpeg，未完成的成片文件会被删除，不记为完成。"""
+    j, ctl = _export_job()
+    with LOCK:
+        cur = STATE.get("job")
+        if not cur or cur is not j:
+            raise HTTPException(409, "任务状态已变化，请刷新后再试")
+        if cur.get("cancel_requested"):
+            return {"ok": True, "changed": False, "job": dict(cur)}   # 重复点击幂等
+        cur["cancel_requested"] = True
+        cur["paused"] = False
+        cur["msg"] = "正在取消，未完成文件会被删除…"
+    ctl.cancel()
+    with LOCK:
+        return {"ok": True, "changed": True, "job": dict(STATE.get("job") or {})}
 
 
 @app.get("/api/video")

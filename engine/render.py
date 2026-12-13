@@ -12,7 +12,9 @@ import shutil
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from . import budget as bud
 from . import ffmpegx, pack
+from .exportctl import ExportCancelled
 from . import project as proj_mod
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -46,7 +48,7 @@ def _vfilter(w: int, h: int, fit: str) -> str:
 
 def _cut(seg: dict, proj: dict, work: Path, i: int, w: int, h: int, fit: str,
          crf: int, preset: str, vbitrate: int = 0,
-         audio_kbps: int = 128) -> Path:
+         audio_kbps: int = 128, ctl=None) -> Path:
     ep = proj_mod.ep_by_idx(proj, seg["ep"])
     out = work / f"s{i:03d}.mp4"
     dur = max(0.25, seg["dur"])
@@ -89,13 +91,13 @@ def _cut(seg: dict, proj: dict, work: Path, i: int, w: int, h: int, fit: str,
         "-c:a", "aac", "-b:a", f"{audio_kbps}k", "-ar", "48000", "-ac", "2",
         "-movflags", "+faststart", str(out),
     ]
-    ffmpegx.run(args, timeout=1800)
+    ffmpegx.run(args, timeout=1800, ctl=ctl)
     return out
 
 
 def _card_video(png: str, out: Path, dur: float, w: int, h: int, crf: int,
                 preset: str, vbitrate: int = 0,
-                audio_kbps: int = 128) -> Path:
+                audio_kbps: int = 128, ctl=None) -> Path:
     venc = (["-b:v", f"{vbitrate}k", "-maxrate", f"{vbitrate}k",
              "-bufsize", f"{vbitrate * 2}k"] if vbitrate > 0 else ["-crf", str(crf)])
     args = ["-y", "-loop", "1", "-t", f"{dur:.2f}", "-i", png,
@@ -106,7 +108,7 @@ def _card_video(png: str, out: Path, dur: float, w: int, h: int, crf: int,
             "-pix_fmt", "yuv420p", "-profile:v", "high", "-level", "4.1",
             "-c:a", "aac", "-b:a", f"{audio_kbps}k", "-ar", "48000", "-ac", "2",
             "-shortest", str(out)]
-    ffmpegx.run(args, timeout=600)
+    ffmpegx.run(args, timeout=600, ctl=ctl)
     return out
 
 
@@ -115,14 +117,14 @@ VID_EXTS = {".mp4", ".mov", ".mkv", ".webm", ".avi", ".m4v", ".flv", ".ts", ".wm
 
 def _end_frame_piece(src: str, out: Path, ef_dur: float, w: int, h: int, fit: str,
                      crf: int, preset: str, vbitrate: int = 0,
-                     audio_kbps: int = 128) -> tuple[Path, float]:
+                     audio_kbps: int = 128, ctl=None) -> tuple[Path, float]:
     """引导尾帧：图片 → 静帧按设定秒数；mp4 等视频 → 按原时长原样播放（含自带声音）。"""
     if Path(src).suffix.lower() not in VID_EXTS:
         png3 = out.with_suffix(".png")
         pack.prepare_end_frame(src, png3, w, h)
         dur = max(0.5, ef_dur)
         return _card_video(str(png3), out, dur, w, h, crf, preset,
-                           vbitrate, audio_kbps), dur
+                           vbitrate, audio_kbps, ctl=ctl), dur
     try:
         info = ffmpegx.probe(src)
     except Exception as e:  # noqa: BLE001
@@ -145,11 +147,11 @@ def _end_frame_piece(src: str, out: Path, ef_dur: float, w: int, h: int, fit: st
         "-c:a", "aac", "-b:a", f"{audio_kbps}k", "-ar", "48000", "-ac", "2",
         "-movflags", "+faststart", str(out),
     ]
-    ffmpegx.run(args, timeout=1200)
+    ffmpegx.run(args, timeout=1200, ctl=ctl)
     return out, dur
 
 
-def _shrink(path: str, vbitrate: int, audio_kbps: int) -> None:
+def _shrink(path: str, vbitrate: int, audio_kbps: int, ctl=None) -> None:
     """成片超出大小上限时的兜底：按更低码率整体重压一次。
 
     正常按预算码率编码不会触发；编码器抖动、容器开销超预期时用它兜底，
@@ -167,13 +169,21 @@ def _shrink(path: str, vbitrate: int, audio_kbps: int) -> None:
             "-c:a", "aac", "-b:a", f"{audio_kbps}k", "-ar", "48000", "-ac", "2",
             "-movflags", "+faststart", str(tmp)]
     try:
-        ffmpegx.run(args, timeout=2400)
+        ffmpegx.run(args, timeout=2400, ctl=ctl)
         os.replace(tmp, src)
     finally:
         try:
             tmp.unlink(missing_ok=True)
         except OSError:
             pass
+
+
+def _discard(path: str) -> None:
+    """删掉不合规的成片；删不掉也别把原始失败原因盖掉。"""
+    try:
+        Path(path).unlink(missing_ok=True)
+    except OSError:
+        pass
 
 
 def _cleanup_work(work: Path) -> None:
@@ -202,18 +212,35 @@ def _concat_line(path: Path) -> str:
 
 
 def render(proj: dict, plan: dict, out_path: str, opts: dict | None = None,
-           emit=None) -> dict:
+           emit=None, ctl=None) -> dict:
+    """出片。ctl（engine/exportctl.py）非空时可暂停 / 取消：
+
+      暂停在片段边界生效（当前片段编完才停），继续后接着往下走，成片与不暂停一致；
+      取消会终止正在跑的 ffmpeg，并**删掉未完成的成片文件**，不留半成品。
+    """
     work = Path(proj_mod.PROJ) / ("_r" + str(os.getpid()))
     _cleanup_work(work)
     work.mkdir(parents=True, exist_ok=True)
     try:
-        return _render_impl(proj, plan, out_path, opts, emit, work)
+        return _render_impl(proj, plan, out_path, opts, emit, work, ctl=ctl)
+    except ExportCancelled:
+        # 切片 / 拼接 / 压缩阶段留下的半成品一并清掉；中间片段由 finally 负责
+        _discard(out_path)
+        raise
     finally:
         _cleanup_work(work)
 
 
-def _render_impl(proj: dict, plan: dict, out_path: str, opts, emit, work: Path) -> dict:
+def _render_impl(proj: dict, plan: dict, out_path: str, opts, emit, work: Path,
+                 ctl=None) -> dict:
     opts = opts or {}
+
+    def gate() -> None:
+        """每个 ffmpeg 阶段开始前的检查点：暂停就等，取消就抛。"""
+        if ctl is not None:
+            ctl.check()
+
+    gate()
 
     w, h = pick_size(proj, opts.get("size", "match"), opts.get("fit", "crop"))
     crf = int(opts.get("crf", 20))
@@ -250,8 +277,10 @@ def _render_impl(proj: dict, plan: dict, out_path: str, opts, emit, work: Path) 
 
     def cut_one(item):
         k, s = item
+        if ctl is not None:
+            ctl.check()      # 暂停时不再开新片段；取消直接抛
         return k, _cut(s, proj, work, k, w, h, fit, crf, preset,
-                       vbitrate, audio_kbps)
+                       vbitrate, audio_kbps, ctl=ctl)
 
     cut_results: dict[int, Path] = {}
     with ThreadPoolExecutor(max_workers=RENDER_CUT_WORKERS) as pool:
@@ -262,20 +291,23 @@ def _render_impl(proj: dict, plan: dict, out_path: str, opts, emit, work: Path) 
             say(min(64, pct), f"剪辑片段 {k + 1}/{len(segs)} · 第 {segs[k]['ep']} 集")
     # pool.map 按输入顺序产出，这里再按编号显式取一次，保证拼接顺序稳定
     pieces.extend(cut_results[k] for k in range(len(segs)))
+    gate()
 
     if has_end_frame:
+        gate()
         ef_piece, ef_real = _end_frame_piece(end_frame_path, work / "c998.mp4", ef_dur,
                                              w, h, opts.get("fit", "crop"), crf, preset,
-                                             vbitrate, audio_kbps)
+                                             vbitrate, audio_kbps, ctl=ctl)
         pieces.append(ef_piece)
         say(68, "引导尾帧")
 
     # ── 拼接 ──
+    gate()
     lst = work / "list.txt"
     lst.write_text("".join(_concat_line(p) for p in pieces), encoding="utf-8")
     joined = work / "joined.mp4"
     ffmpegx.run(["-y", "-f", "concat", "-safe", "0", "-i", str(lst), "-c", "copy", str(joined)],
-                timeout=1800)
+                timeout=1800, ctl=ctl)
     say(72, "片段拼接完成")
 
     # ── 包装模板 + 角标 + 原声归一 ──
@@ -335,7 +367,8 @@ def _render_impl(proj: dict, plan: dict, out_path: str, opts, emit, work: Path) 
              "-c:a", "aac", "-b:a", f"{out_audio_kbps}k", "-ar", "48000", "-ac", "2",
              "-movflags", "+faststart", out_path]
     say(78, "叠加模板角标与音量归一")
-    ffmpegx.run(args, timeout=2400)
+    gate()
+    ffmpegx.run(args, timeout=2400, ctl=ctl)
 
     # 大小硬约束：预算码率通常够，编码器抖动 / 容器开销超预期时再降码率重压
     size_mb = round(Path(out_path).stat().st_size / 1048576, 2)
@@ -344,20 +377,35 @@ def _render_impl(proj: dict, plan: dict, out_path: str, opts, emit, work: Path) 
         shrinks += 1
         vbitrate = max(250, int(vbitrate * (max_mb / size_mb) * 0.94))
         say(88 + shrinks * 3, f"成片 {size_mb:.0f}MB 超出上限，降码率重压（第 {shrinks} 次）")
-        _shrink(out_path, vbitrate, audio_kbps)
+        gate()
+        _shrink(out_path, vbitrate, audio_kbps, ctl=ctl)
         size_mb = round(Path(out_path).stat().st_size / 1048576, 2)
     if max_mb > 0 and size_mb > max_mb:
         raise RuntimeError(
             f"成片 {size_mb:.1f}MB 仍超过 {max_mb:.0f}MB 上限，请缩短目标时长再试")
 
+    gate()
+    max_dur = bud.norm_max(opts.get("max_duration"))
     try:
-        info = ffmpegx.probe(out_path)
-    except Exception:  # noqa: BLE001  成片已生成，探测失败只影响返回的时长信息
+        info = ffmpegx.probe(out_path, use_cache=False)
+    except Exception:  # noqa: BLE001
+        # 没设硬上限时，探测失败只影响返回的时长信息；
+        # 设了硬上限就不能把一个没量过的文件记成「合规」
+        if max_dur is not None:
+            _discard(out_path)
+            raise RuntimeError("成片已生成但读不到实际时长，无法确认是否在硬上限内；未记为完成")
         info = {"duration": 0.0, "width": 0, "height": 0}
+    # 渲染后复核：用最终 MP4 的实际时长（秒，未四舍五入）对硬上限。
+    # 超限即失败并删掉这个文件——不靠裁掉最后几帧掩盖，也不混进完成列表。
+    dur_check = bud.check_measured(float(info.get("duration") or 0.0), max_dur)
+    if not dur_check["ok"]:
+        _discard(out_path)
+        raise RuntimeError(dur_check["msg"] + "；该文件未记为完成，已删除。请调高硬上限或缩短目标时长后重新出片")
     say(100, "成片完成")
     return {
         "video": out_path,
-        "duration": round(info["duration"], 2),
+        "duration": round(info["duration"], 3),
+        "duration_check": dur_check,
         "width": info["width"], "height": info["height"],
         "size_mb": round(size_mb, 1),
         "limit_mb": round(max_mb, 1) if max_mb > 0 else None,

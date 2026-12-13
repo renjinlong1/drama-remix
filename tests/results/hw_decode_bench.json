@@ -1,0 +1,36 @@
+{
+ "sample": "D:\\阿里云盘下载\\12\\12-8\\The Bride Reborn\\10936_20261208_6879-20261208T030829Z-1-001\\The Bride Reborn\\1.mp4",
+ "info": {
+  "width": 720,
+  "height": 1280,
+  "vcodec": "h264",
+  "fps": 25.0,
+  "duration": 101.89
+ },
+ "backends": [
+  "software",
+  "cuda",
+  "dxva2",
+  "d3d11va"
+ ],
+ "results": {
+  "W1 动作扫描(整集)": {
+   "software": 0.67,
+   "cuda": 1.848,
+   "dxva2": 2.182,
+   "d3d11va": 2.113
+  },
+  "W2 OCR抽帧(整集)": {
+   "software": 0.624,
+   "cuda": 1.812,
+   "dxva2": 2.155,
+   "d3d11va": 2.109
+  },
+  "W3 出片切割(20s)": {
+   "software": 1.073,
+   "cuda": 1.515,
+   "dxva2": 1.693,
+   "d3d11va": 1.659
+  }
+ }
+}
