@@ -2792,7 +2792,8 @@ $('#btnRender').onclick = async () => {
             '</div></div>'
           : '';
         $('#out').innerHTML = res.results.map((r) =>
-          '<video src="/api/video?path=' + encodeURIComponent(r.video) + '" controls preload="metadata"></video>' +
+          // 批量可能十几二十条：先不加载元数据，点播放才请求，避免出片后整页卡住
+          '<video src="/api/video?path=' + encodeURIComponent(r.video) + '" controls preload="none"></video>' +
           '<div class="oi"><span>' + (r.name ? esc(r.name) + ' · ' : '') +
             '开头' + r.hook + ' · 第' + r.copy + '条 · ' + fmt(r.duration) +
             (r.from ? ' · 第' + r.from.ep + '集→第' + r.to.ep + '集' : '') +

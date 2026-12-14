@@ -1,5 +1,5 @@
 {
- "when": "2026-12-13 11:33:12",
+ "when": "2026-12-14 09:32:32",
  "total": 41,
  "failed": 0,
  "checks": [
@@ -86,7 +86,7 @@
   {
    "name": "继续后出片完成",
    "ok": true,
-   "detail": "{'video': 'C:\\\\Users\\\\ADMINI~1\\\\AppData\\\\Local\\\\Temp\\\\tmp1hdixiqx\\\\paused_then_done.mp4', 'duration': 38.6, 'duration_check': {'ok': True, 'max_duration': None,"
+   "detail": "{'video': 'C:\\\\Users\\\\ADMINI~1\\\\AppData\\\\Local\\\\Temp\\\\tmpx6fbda9n\\\\paused_then_done.mp4', 'duration': 38.6, 'duration_check': {'ok': True, 'max_duration': None,"
   },
   {
    "name": "暂停不改结果（时长与不暂停时一致）",
@@ -146,7 +146,7 @@
   {
    "name": "重复暂停幂等（changed=false）",
    "ok": true,
-   "detail": "{'ok': True, 'paused': True, 'changed': False, 'job': {'kind': 'render', 'state': 'running', 'progress': 6.5, 'phase': 'queued', 'msg': '已暂停（当前片段编完生效）· 点「继续导出」恢复', 'result': None, 't0': 1797132786.7421327, 'paused': True, 'cancel_requested': False, 'cancel_supported': True}}"
+   "detail": "{'ok': True, 'paused': True, 'changed': False, 'job': {'kind': 'render', 'state': 'running', 'progress': 6.5, 'phase': 'queued', 'msg': '已暂停（当前片段编完生效）· 点「继续导出」恢复', 'result': None, 't0': 1797211946.3001943, 'paused': True, 'cancel_requested': False, 'cancel_supported': True}}"
   },
   {
    "name": "暂停期间进度不再推进",
@@ -166,7 +166,7 @@
   {
    "name": "重复取消幂等（changed=false）",
    "ok": true,
-   "detail": "{'ok': True, 'changed': False, 'job': {'kind': 'render', 'state': 'running', 'progress': 14.0, 'phase': 'queued', 'msg': '正在取消，未完成文件会被删除…', 'result': None, 't0': 1797132786.7421327, 'paused': False, 'cancel_requested': True, 'cancel_supported': True}}"
+   "detail": "{'ok': True, 'changed': False, 'job': {'kind': 'render', 'state': 'running', 'progress': 14.0, 'phase': 'queued', 'msg': '正在取消，未完成文件会被删除…', 'result': None, 't0': 1797211946.3001943, 'paused': False, 'cancel_requested': True, 'cancel_supported': True}}"
   },
   {
    "name": "任务最终状态 = cancelled",

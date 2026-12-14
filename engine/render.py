@@ -13,7 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from . import budget as bud
-from . import ffmpegx, pack
+from . import ffmpegx, pack, segcache
 from .exportctl import ExportCancelled
 from . import project as proj_mod
 
@@ -52,6 +52,18 @@ def _cut(seg: dict, proj: dict, work: Path, i: int, w: int, h: int, fit: str,
     ep = proj_mod.ep_by_idx(proj, seg["ep"])
     out = work / f"s{i:03d}.mp4"
     dur = max(0.25, seg["dur"])
+    # 同一段素材 + 同一组参数编出来的文件完全一样：命中缓存就直接复用，
+    # 重复导出、批量多投（正文重合、只有结尾不同）能省掉整段重编码。
+    key = ""
+    try:
+        key = segcache.make_key(ep, seg, w, h, fit, crf, preset,
+                                vbitrate, audio_kbps)
+        if ctl is not None:
+            ctl.check()
+        if segcache.place(key, out):
+            return out
+    except Exception:  # noqa: BLE001  缓存只是加速，任何异常都退回正常编码
+        key = ""
     vf = _vfilter(w, h, fit)
     # 自动混剪的软转场：相邻段落差异大时，在切口两侧各加一小段淡入/淡出。
     # 顺剪方案不带这两个字段，行为完全不变。
@@ -92,6 +104,8 @@ def _cut(seg: dict, proj: dict, work: Path, i: int, w: int, h: int, fit: str,
         "-movflags", "+faststart", str(out),
     ]
     ffmpegx.run(args, timeout=1800, ctl=ctl)
+    if key:
+        segcache.put(key, out)
     return out
 
 

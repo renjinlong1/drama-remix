@@ -1,5 +1,5 @@
 {
-  "when": "2026-12-13 11:33:20",
+  "when": "2026-12-14 09:32:40",
   "metrics": {
     "recall": 1.0,
     "type_acc": 1.0,
@@ -7,7 +7,7 @@
     "candidates": 42,
     "gt": 17,
     "median_rank": 9,
-    "ms": 27
+    "ms": 35
   },
   "total": 41,
   "failed": 0,
@@ -155,7 +155,7 @@
     {
       "name": "耗时 < 400ms",
       "ok": true,
-      "detail": "27ms"
+      "detail": "35ms"
     },
     {
       "name": "每条候选都有 13 个信号维度",

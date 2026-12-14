@@ -1,0 +1,82 @@
+{
+ "when": "2026-12-14 09:33:41",
+ "total": 15,
+ "failed": 0,
+ "checks": [
+  {
+   "name": "同素材同参数 → 同键",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "任一参数变化都换键",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "素材 mtime 变化 → 换键",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "关闭开关时不写缓存",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "写入缓存成功",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "命中后能放进中间目录",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "复用产物与原片段逐字节一致",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "缓存被清掉不影响已经链接出去的片段",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "未命中返回 False",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "超过个数上限会淘汰",
+   "ok": true,
+   "detail": "{'files': 3, 'bytes': 12480, 'removed': 3}"
+  },
+  {
+   "name": "淘汰后总量随之下降",
+   "ok": true,
+   "detail": "12480"
+  },
+  {
+   "name": "统计接口字段齐全",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "清空后为 0",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "GET /api/segcache 可用",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "POST /api/segcache/clear 可用",
+   "ok": true,
+   "detail": ""
+  }
+ ]
+}

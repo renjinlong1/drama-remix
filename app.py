@@ -32,6 +32,7 @@ from engine.exportctl import ExportCancelled, ExportCtl
 from engine import autocut as autocutmod
 from engine import ffmpegx, hlcut, hwaccel, multimodal as mmmod, naming, ocrsubs, pack
 from engine import plan as planmod
+from engine import segcache as segcachemod
 from engine import planid as planidmod
 from engine import project as projmod
 from engine import render as rendermod
@@ -1734,6 +1735,18 @@ def reveal(body: dict = Body(...)):
     except Exception as e:  # noqa: BLE001
         raise HTTPException(500, f"打不开资源管理器：{e}") from None
     return {"ok": True, "path": str(p)}
+
+
+@app.get("/api/segcache")
+def segcache_state():
+    """已编码片段缓存：命中它就跳过重编码。重复导出 / 批量多投的主要提速来源。"""
+    return {"ok": True, **segcachemod.stats()}
+
+
+@app.post("/api/segcache/clear")
+def segcache_clear():
+    """清空片段缓存（安全：正在跑的导出已经把需要的片段硬链接进中间目录）。"""
+    return {"ok": True, "removed": segcachemod.clear()}
 
 
 @app.get("/api/job")
