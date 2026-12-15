@@ -27,10 +27,11 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from engine import analyze as analyzemod
+from engine import audiocache as audiocachemod
 from engine import budget as budmod
 from engine.exportctl import ExportCancelled, ExportCtl
 from engine import autocut as autocutmod
-from engine import ffmpegx, hlcut, hwaccel, multimodal as mmmod, naming, ocrsubs, pack
+from engine import ffmpegx, hlcut, hooksem, hwaccel, multimodal as mmmod, naming, ocrsubs, pack
 from engine import plan as planmod
 from engine import segcache as segcachemod
 from engine import planid as planidmod
@@ -1030,6 +1031,9 @@ def _pack_opts(body: dict, title: str) -> dict:
         "template_on_endframe": bool(body.get("template_on_endframe", False)),
         # 最终文件硬上限（秒）：留空 = 不设，行为与旧版一致
         "max_duration": _to_num(body.get("max_duration")),
+        # 音量归一口径：film = 整片归一（默认，旧行为）；episode = 按集预归一缓存（更快）
+        "audio_norm": ("episode" if str(body.get("audio_norm") or "film").lower()
+                       == "episode" else "film"),
     }
 
 
@@ -1747,6 +1751,59 @@ def segcache_state():
 def segcache_clear():
     """清空片段缓存（安全：正在跑的导出已经把需要的片段硬链接进中间目录）。"""
     return {"ok": True, "removed": segcachemod.clear()}
+
+
+@app.get("/api/audiocache")
+def audiocache_state():
+    """整集音频预归一缓存：命中后最终混流不再做 loudnorm（按集归一模式）。"""
+    return {"ok": True, **audiocachemod.stats()}
+
+
+@app.post("/api/audiocache/clear")
+def audiocache_clear():
+    return {"ok": True, "removed": audiocachemod.clear()}
+
+
+@app.get("/api/hooksem")
+def hooksem_state():
+    """可选语义复判：缓存状态 + 当前项目开关（不回传 api_key）。"""
+    with LOCK:
+        p = STATE["project"]
+    cfg = (p or {}).get("hook_semantic") if p else None
+    safe_cfg = None
+    if isinstance(cfg, dict):
+        safe_cfg = {k: v for k, v in cfg.items() if k != "api_key"}
+        if cfg.get("api_key"):
+            safe_cfg["has_key"] = True
+    return {"ok": True, **hooksem.stats(),
+            "config": safe_cfg, "enabled": hooksem.enabled(cfg)}
+
+
+@app.post("/api/hooksem/config")
+def hooksem_config(body: dict = Body(default={})):
+    """配置当前项目的语义复判：enabled / endpoint / model / api_key。
+
+    只写项目字段 hook_semantic，不主动联网；下次 analyze 时按配置打分，
+    失败自动降级。api_key 为空字符串表示不改动已存的值（前端不回传密钥）。
+    """
+    with LOCK:
+        p = STATE["project"]
+        if not p:
+            raise HTTPException(400, "尚未加载项目")
+        cfg = dict(p.get("hook_semantic") or {})
+        for k in ("enabled", "endpoint", "model", "api_key", "weight"):
+            if k in body:
+                cfg[k] = body[k]
+        p["hook_semantic"] = cfg
+        projmod.save(p)
+    return {"ok": True, "enabled": hooksem.enabled(cfg),
+            "config": {k: v for k, v in cfg.items() if k != "api_key"},
+            "msg": "已保存，重新识别钩子时生效"}
+
+
+@app.post("/api/hooksem/clear")
+def hooksem_clear():
+    return {"ok": True, "removed": hooksem.clear_cache()}
 
 
 @app.get("/api/job")

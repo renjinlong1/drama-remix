@@ -157,7 +157,7 @@ def test_run_fallback() -> None:
     calls: list[list[str]] = []
     args = ["-y", "-i", VIDEO, "-frames:v", "1", "x.jpg"]
 
-    def fake_hw_fail(a, timeout, check, ctl=None):
+    def fake_hw_fail(a, timeout, check, ctl=None, progress=None):
         calls.append(a)
         return _fake_result(1 if "-hwaccel" in a else 0,
                             b"OK" if "-hwaccel" not in a else b"",
@@ -174,7 +174,7 @@ def test_run_fallback() -> None:
         ffmpegx._run_raw = orig
 
     calls.clear()
-    ffmpegx._run_raw = lambda a, t, c, ctl=None: _fake_result(1, b"", "参数错误".encode("utf-8"))
+    ffmpegx._run_raw = lambda a, t, c, ctl=None, progress=None: _fake_result(1, b"", "参数错误".encode("utf-8"))
     try:
         before = hwaccel.status()["failures"]
         raised = False

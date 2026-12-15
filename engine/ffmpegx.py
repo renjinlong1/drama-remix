@@ -101,7 +101,7 @@ def hw_inject(args: list[str], allow_hw: bool = True) -> tuple[list[str], bool]:
 
 
 def _run_raw(args: list[str], timeout: int, check: bool,
-             ctl=None) -> subprocess.CompletedProcess:
+             ctl=None, progress=None) -> subprocess.CompletedProcess:
     """执行 ffmpeg。
 
     ctl 为空时走原来的 subprocess.run（行为一字不变）；
@@ -110,6 +110,9 @@ def _run_raw(args: list[str], timeout: int, check: bool,
     """
     cmd = [ffmpeg(), "-hide_banner", "-nostdin", "-nostats", *args]
     if ctl is None:
+        if progress is not None:
+            # 没有导出控制器（例如测试直接调 render）时也要能报细粒度进度
+            return _run_ctl_progress(cmd, timeout, check, None, progress)
         p = subprocess.run(cmd, capture_output=True, timeout=timeout,
                            creationflags=CREATE_NO_WINDOW)
         if check and p.returncode != 0:
@@ -117,11 +120,86 @@ def _run_raw(args: list[str], timeout: int, check: bool,
             tail = "\n".join(err.strip().splitlines()[-8:])
             raise RuntimeError(f"ffmpeg 执行失败：{tail}")
         return p
-    return _run_ctl(cmd, timeout, check, ctl)
+    return _run_ctl(cmd, timeout, check, ctl, progress=progress)
+
+
+def _run_ctl_progress(cmd: list[str], timeout: int, check: bool,
+                      ctl, progress) -> subprocess.CompletedProcess:
+    """带进度回调的 Popen 执行：读 ffmpeg `-progress pipe:1` 的 out_time_us。
+
+    只用于切片 / 最终混流这类长命令，把"每段跑完才跳一次进度"细到秒级。
+    暂停 / 取消仍由 ctl 负责（进程被挂起时 out_time 自然停住）。
+    """
+    from .exportctl import ExportCancelled
+
+    full = [cmd[0], "-progress", "pipe:1", "-nostats", *cmd[1:]]
+    if ctl is not None:
+        ctl.check()
+    proc = subprocess.Popen(full, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                            creationflags=CREATE_NO_WINDOW)
+    if ctl is not None:
+        ctl.attach(proc)
+    err_chunks: list[bytes] = []
+    last = [0.0]
+
+    def _read_err():
+        try:
+            for chunk in iter(lambda: proc.stderr.read(4096), b""):
+                err_chunks.append(chunk)
+        except Exception:  # noqa: BLE001
+            pass
+
+    def _read_out():
+        try:
+            for raw in iter(proc.stdout.readline, b""):
+                line = raw.decode("utf-8", "replace").strip()
+                if line.startswith("out_time_us="):
+                    try:
+                        secs = int(line.split("=", 1)[1]) / 1_000_000.0
+                    except ValueError:
+                        continue
+                    now = time.time()
+                    if secs >= 0 and now - last[0] >= 0.15:
+                        last[0] = now
+                        try:
+                            progress(secs)
+                        except Exception:  # noqa: BLE001  进度回调失败不能拖垮出片
+                            pass
+        except Exception:  # noqa: BLE001
+            pass
+
+    th_e = threading.Thread(target=_read_err, daemon=True)
+    th_o = threading.Thread(target=_read_out, daemon=True)
+    th_e.start()
+    th_o.start()
+    deadline = time.time() + timeout
+    try:
+        while proc.poll() is None:
+            if ctl is not None and ctl.paused:
+                deadline += 0.1
+            elif time.time() > deadline:
+                proc.kill()
+                proc.wait()
+                raise subprocess.TimeoutExpired(cmd, timeout)
+            time.sleep(0.1)
+    finally:
+        if ctl is not None:
+            ctl.detach(proc)
+    th_o.join(timeout=2)
+    th_e.join(timeout=2)
+    err = b"".join(err_chunks)
+    if ctl is not None and ctl.cancelled:
+        raise ExportCancelled()
+    cp = subprocess.CompletedProcess(cmd, proc.returncode, b"", err)
+    if check and cp.returncode != 0:
+        text = err.decode("utf-8", "replace")
+        tail = "\n".join(text.strip().splitlines()[-8:])
+        raise RuntimeError(f"ffmpeg 执行失败：{tail}")
+    return cp
 
 
 def _run_ctl(cmd: list[str], timeout: int, check: bool,
-             ctl) -> subprocess.CompletedProcess:
+             ctl, progress=None) -> subprocess.CompletedProcess:
     """可暂停 / 可取消的 ffmpeg 执行。
 
     超时按「实际运行时间」算：暂停期间不计入，否则暂停两分钟就会被判超时。
@@ -129,6 +207,8 @@ def _run_ctl(cmd: list[str], timeout: int, check: bool,
     """
     from .exportctl import ExportCancelled
 
+    if progress is not None:
+        return _run_ctl_progress(cmd, timeout, check, ctl, progress)
     ctl.check()
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                             creationflags=CREATE_NO_WINDOW)
@@ -162,7 +242,8 @@ def _run_ctl(cmd: list[str], timeout: int, check: bool,
 
 
 def run(args: list[str], timeout: int = 3600, check: bool = True,
-        allow_hw: bool = True, ctl=None) -> subprocess.CompletedProcess:
+        allow_hw: bool = True, ctl=None,
+        progress=None) -> subprocess.CompletedProcess:
     """执行 ffmpeg；硬件解码失败时自动用软件重跑一次。
 
     关键判定：只有"硬件失败 + 软件成功"才算一次硬件故障并计入降级计数。
@@ -178,21 +259,21 @@ def run(args: list[str], timeout: int = 3600, check: bool = True,
         # -version、concat -c copy 这类不算解码次数
         if allow_hw and _first_video_input(args) is not None:
             hwaccel.record_decode("software")
-        return _run_raw(args, timeout, check, ctl=ctl)
+        return _run_raw(args, timeout, check, ctl=ctl, progress=progress)
     from .exportctl import ExportCancelled
     try:
-        p = _run_raw(hw_args, timeout, False, ctl=ctl)
+        p = _run_raw(hw_args, timeout, False, ctl=ctl, progress=progress)
     except ExportCancelled:
         raise                     # 取消不是硬件故障，别触发降级计数
     except subprocess.TimeoutExpired:
         hwaccel.report_failure("硬件解码超时")
         hwaccel.record_decode("software")
-        return _run_raw(args, timeout, check, ctl=ctl)
+        return _run_raw(args, timeout, check, ctl=ctl, progress=progress)
     if p.returncode == 0:
         hwaccel.record_decode("hardware")
         return p
     err = p.stderr.decode("utf-8", "replace")
-    p2 = _run_raw(args, timeout, False, ctl=ctl)
+    p2 = _run_raw(args, timeout, False, ctl=ctl, progress=progress)
     if p2.returncode == 0:
         hwaccel.report_failure(" / ".join(err.strip().splitlines()[-3:]) or f"rc={p.returncode}")
         hwaccel.record_decode("software")
@@ -236,6 +317,36 @@ def _probe_key(path: str | Path) -> tuple:
 def clear_probe_cache() -> None:
     with _PROBE_LOCK:
         _PROBE_CACHE.clear()
+
+
+_DUR_CACHE: "OrderedDict[tuple, float]" = OrderedDict()
+_DUR_MAX = 512
+
+
+def duration(path: str | Path, use_cache: bool = True) -> float:
+    """只读容器时长（秒）。纯音频文件也能读——probe 要求有视频流，会直接抛错。
+
+    给预归一音频缓存这类"只有音轨"的中间文件校验时长用。
+    """
+    key = _probe_key(path) if use_cache else None
+    if key is not None:
+        with _PROBE_LOCK:
+            if key in _DUR_CACHE:
+                _DUR_CACHE.move_to_end(key)
+                return _DUR_CACHE[key]
+    out = run_text(["-i", str(path)], timeout=60, allow_hw=False)
+    m = _TIME.search(out)
+    val = 0.0
+    if m:
+        h, mi, sec = m.groups()
+        val = int(h) * 3600 + int(mi) * 60 + float(sec)
+    if key is not None:
+        with _PROBE_LOCK:
+            _DUR_CACHE[key] = val
+            _DUR_CACHE.move_to_end(key)
+            while len(_DUR_CACHE) > _DUR_MAX:
+                _DUR_CACHE.popitem(last=False)
+    return val
 
 
 def probe(path: str | Path, use_cache: bool = True) -> dict:

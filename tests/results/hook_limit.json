@@ -68,7 +68,7 @@
     {
       "name": "hook_meta 带上限",
       "ok": true,
-      "detail": "{'front_eps': 15, 'front_count': 20, 'eps': 20, 'boost': 1.2, 'limit': 30, 'scorer': 'tension-v4', 'type_thresholds': {'energy': 0.55, 'action': 0.42, 'dialog': 0.35, 'reveal': 0.34, 'intimacy': 0.5, 'suspense': 0.34, 'tension': 0.36, 'performance': 0.38}}"
+      "detail": "{'front_eps': 15, 'front_count': 20, 'eps': 20, 'boost': 1.2, 'limit': 30, 'scorer': 'tension-v5', 'type_thresholds': {'energy': 0.55, 'action': 0.42, 'dialog': 0.35, 'reveal': 0.34, 'intimacy': 0.5, 'suspense': 0.34, 'tension': 0.36, 'performance': 0.38}, 'dyn_weights': {'onset': 0.55, 'dynamic': 0.3, 'cutpace': 0.35, 'speech': 0.25}, 'semantic': {'enabled': False, 'judged': 0, 'cached': 0, 'failed': 0}}"
     },
     {
       "name": "下限钳到 10",

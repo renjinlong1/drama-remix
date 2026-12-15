@@ -2583,6 +2583,8 @@ function packOpts() {
     template_on_endframe: $('#efTemplate').checked,
     // 最终文件硬上限（秒）：留空 = 不设，行为与旧版一致
     max_duration: parseFloat($('#maxDur').value) || null,
+    // 音量归一口径：默认整片（旧行为）；勾选后按集缓存，出片更快
+    audio_norm: ($('#fastAudio') && $('#fastAudio').checked) ? 'episode' : 'film',
   };
 }
 

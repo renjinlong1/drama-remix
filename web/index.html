@@ -470,6 +470,9 @@
                 title="清空模板，回到「剧名.mp4」的默认命名">清空</button>
             </div>
             <div class="nametip" id="bNameTip">留空 = 按剧名命名。填了模板：末尾数字当起始序号，本批逐条 +1，遇到同名文件自动顺延。</div>
+            <label class="chk xs" title="默认不勾选：整条成片做一次 loudnorm 音量归一（与原片一致的口径）。勾上后改为「每集各自归一到 -16 LUFS」并缓存，切片直接取用、最终混流只拷贝音频，出片更快（重复导出 / 批量最明显）。听感口径会变成按集归一。">
+              <input type="checkbox" id="fastAudio">快速音量归一（按集缓存，出片更快）
+            </label>
             <label class="chk xs" title="默认在所选文件夹里建一个「剧名_时间」子文件夹，多批不混">
               <input type="checkbox" id="bFlat">直接放进所选文件夹（不建子文件夹）
             </label>

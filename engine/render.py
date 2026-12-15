@@ -9,9 +9,11 @@ from __future__ import annotations
 
 import os
 import shutil
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from . import audiocache
 from . import budget as bud
 from . import ffmpegx, pack, segcache
 from .exportctl import ExportCancelled
@@ -48,7 +50,13 @@ def _vfilter(w: int, h: int, fit: str) -> str:
 
 def _cut(seg: dict, proj: dict, work: Path, i: int, w: int, h: int, fit: str,
          crf: int, preset: str, vbitrate: int = 0,
-         audio_kbps: int = 128, ctl=None) -> Path:
+         audio_kbps: int = 128, ctl=None, audio_norm: str = "film",
+         progress=None) -> Path:
+    """切一段。
+
+    audio_norm="episode"：音频取自整集预归一缓存（audiocache），最终混流就不必
+    整片再走 loudnorm；"film"（默认）= 源音频，最终整片归一，与旧版一致。
+    """
     ep = proj_mod.ep_by_idx(proj, seg["ep"])
     out = work / f"s{i:03d}.mp4"
     dur = max(0.25, seg["dur"])
@@ -57,7 +65,9 @@ def _cut(seg: dict, proj: dict, work: Path, i: int, w: int, h: int, fit: str,
     key = ""
     try:
         key = segcache.make_key(ep, seg, w, h, fit, crf, preset,
-                                vbitrate, audio_kbps)
+                                vbitrate, audio_kbps,
+                                audio_tag=("ep:" + audiocache.make_key(ep)
+                                           if audio_norm == "episode" else "film"))
         if ctl is not None:
             ctl.check()
         if segcache.place(key, out):
@@ -82,7 +92,14 @@ def _cut(seg: dict, proj: dict, work: Path, i: int, w: int, h: int, fit: str,
         vf += "," + ",".join(vparts)
         af += "," + ",".join(aparts)
     args = ["-y", "-ss", f"{seg['start']:.3f}", "-t", f"{dur:.3f}", "-i", ep["path"]]
-    if ep.get("has_audio"):
+    norm_path = audiocache.ensure(ep) if audio_norm == "episode" else None
+    if audio_norm == "episode" and not norm_path:
+        raise RuntimeError("音频归一缓存不可用（可能刚被清空），请重新出片")
+    if norm_path:
+        # 同一时间线从归一音频里取同一段：-ss/-t 对两路输入一致
+        args += ["-ss", f"{seg['start']:.3f}", "-t", f"{dur:.3f}", "-i", str(norm_path),
+                 "-map", "0:v:0", "-map", "1:a:0"]
+    elif ep.get("has_audio"):
         args += ["-map", "0:v:0", "-map", "0:a:0"]
     else:
         args += ["-f", "lavfi", "-t", f"{dur:.3f}", "-i", "anullsrc=r=48000:cl=stereo",
@@ -103,7 +120,7 @@ def _cut(seg: dict, proj: dict, work: Path, i: int, w: int, h: int, fit: str,
         "-c:a", "aac", "-b:a", f"{audio_kbps}k", "-ar", "48000", "-ac", "2",
         "-movflags", "+faststart", str(out),
     ]
-    ffmpegx.run(args, timeout=1800, ctl=ctl)
+    ffmpegx.run(args, timeout=1800, ctl=ctl, progress=progress)
     if key:
         segcache.put(key, out)
     return out
@@ -282,6 +299,36 @@ def _render_impl(proj: dict, plan: dict, out_path: str, opts, emit, work: Path,
     if not segs:
         raise RuntimeError("没有选中任何片段，无法渲染")
 
+    # 音频口径：film = 整片归一到最终成片（旧行为，默认）；
+    # episode = 按集预归一（首次每集约 1~3 秒，之后复用），最终混流只拷贝音频。
+    use_ep = str(opts.get("audio_norm") or "film").lower() == "episode"
+    if use_ep:
+        eps, seen = [], set()
+        for s in segs:
+            if s["ep"] not in seen:
+                seen.add(s["ep"])
+                eps.append(proj_mod.ep_by_idx(proj, s["ep"]))
+
+        def prep(ep):
+            if ctl is not None:
+                ctl.check()
+            return ep, audiocache.ensure(ep)
+
+        ok = True
+        if eps:
+            say(3, f"准备音频归一（{len(eps)} 集）")
+            with ThreadPoolExecutor(max_workers=3) as pool:
+                for i, (ep, r) in enumerate(pool.map(prep, eps), 1):
+                    if not r:
+                        ok = False
+                    say(3 + 2 * i / len(eps),
+                        f"音频归一 {i}/{len(eps)} · 第 {ep.get('idx')} 集")
+        if not ok:
+            # 任一集失败就整条退回整片归一：不能一半归一过、一半没归一
+            use_ep = False
+            say(5, "音频归一不可用，按整片归一出片")
+    cut_audio = "episode" if use_ep else "film"
+
     # 片序：开头钩子 + 连续正片 → 引导尾帧（不再生成片头剧名卡 / 结尾追更卡）
     pieces: list[Path] = []
     total = len(segs) + (1 if has_end_frame else 0)
@@ -289,18 +336,43 @@ def _render_impl(proj: dict, plan: dict, out_path: str, opts, emit, work: Path,
 
     fit = opts.get("fit", "crop")
 
+    seg_dur_total = sum(float(x.get("dur") or 0) for x in segs) or 1.0
+    done_box = {"v": 0.0, "lock": threading.Lock()}
+    prog_box = {"v": 0.0}
+
+    def say_mono(pct: float, msg: str):
+        """2 路并发切片时进度可能小幅回跳，对外只报单调不减的值。"""
+        with done_box["lock"]:
+            if pct > prog_box["v"]:
+                prog_box["v"] = pct
+            val = prog_box["v"]
+        say(val, msg)
+
     def cut_one(item):
         k, s = item
         if ctl is not None:
             ctl.check()      # 暂停时不再开新片段；取消直接抛
+        sdur = max(0.25, float(s.get("dur") or 0))
+
+        def on_prog(sec: float):
+            # 片段内已经编码了多少秒 → 整体 4%~64%（长片段不再"卡住不动"）
+            with done_box["lock"]:
+                cur = done_box["v"] + min(sec, sdur)
+            say_mono(min(63.5, 4 + 60 * cur / seg_dur_total),
+                     f"剪辑片段 {k + 1}/{len(segs)} · 第 {s['ep']} 集")
+
         return k, _cut(s, proj, work, k, w, h, fit, crf, preset,
-                       vbitrate, audio_kbps, ctl=ctl)
+                       vbitrate, audio_kbps, ctl=ctl, audio_norm=cut_audio,
+                       progress=on_prog)
 
     cut_results: dict[int, Path] = {}
     with ThreadPoolExecutor(max_workers=RENDER_CUT_WORKERS) as pool:
         for k, path in pool.map(cut_one, enumerate(segs)):
             cut_results[k] = path
             done += 1
+            with done_box["lock"]:
+                done_box["v"] = sum(float(segs[x].get("dur") or 0)
+                                    for x in range(k + 1))
             pct = 4 + 60 * done / max(1, total)
             say(min(64, pct), f"剪辑片段 {k + 1}/{len(segs)} · 第 {segs[k]['ep']} 集")
     # pool.map 按输入顺序产出，这里再按编号显式取一次，保证拼接顺序稳定
@@ -377,12 +449,21 @@ def _render_impl(proj: dict, plan: dict, out_path: str, opts, emit, work: Path,
         # 没有角标 / 模板时画面不需要任何改动：直接拷贝已编码片段，只重编码音频
         # 做 loudnorm。省掉一次全片二次转码，时长/分辨率/帧率不变，还少一次画质损失。
         args += ["-map", "0:v:0", "-map", "0:a:0", "-c:v", "copy"]
-    args += ["-af", "loudnorm=I=-16:TP=-1.5:LRA=11",
-             "-c:a", "aac", "-b:a", f"{out_audio_kbps}k", "-ar", "48000", "-ac", "2",
-             "-movflags", "+faststart", out_path]
+    if use_ep:
+        args += ["-c:a", "copy", "-movflags", "+faststart", out_path]
+    else:
+        args += ["-af", "loudnorm=I=-16:TP=-1.5:LRA=11",
+                 "-c:a", "aac", "-b:a", f"{out_audio_kbps}k", "-ar", "48000", "-ac", "2",
+                 "-movflags", "+faststart", out_path]
     say(78, "叠加模板角标与音量归一")
     gate()
-    ffmpegx.run(args, timeout=2400, ctl=ctl)
+    out_dur = max(1.0, seg_dur_total + (ef_real if has_end_frame else 0.0))
+
+    def on_final(sec: float):
+        say_mono(min(98.0, 78 + 20 * min(1.0, sec / out_dur)),
+                 "叠加模板角标与音量归一")
+
+    ffmpegx.run(args, timeout=2400, ctl=ctl, progress=on_final)
 
     # 大小硬约束：预算码率通常够，编码器抖动 / 容器开销超预期时再降码率重压
     size_mb = round(Path(out_path).stat().st_size / 1048576, 2)

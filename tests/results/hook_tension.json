@@ -1,5 +1,5 @@
 {
-  "when": "2026-12-14 09:32:40",
+  "when": "2026-12-15 16:25:19",
   "metrics": {
     "recall": 1.0,
     "type_acc": 1.0,
@@ -160,7 +160,7 @@
     {
       "name": "每条候选都有 13 个信号维度",
       "ok": true,
-      "detail": "['audio', 'confront', 'dialog', 'emotion', 'escalation', 'intensity', 'intimacy', 'motion', 'position', 'power', 'reveal', 'stillness', 'suspctx', 'suspense', 'turn', 'vulnerability']"
+      "detail": "['audio', 'confront', 'dialog', 'dyn_cutpace', 'dyn_dynamic', 'dyn_onset', 'dyn_speech', 'emotion', 'escalation', 'intensity', 'intimacy', 'motion', 'position', 'power', 'reveal', 'stillness', 'suspctx', 'suspense', 'turn', 'vulnerability']"
     },
     {
       "name": "每条候选都有 8 类强度",
@@ -200,12 +200,12 @@
     {
       "name": "hook_meta 带识别口径版本",
       "ok": true,
-      "detail": "{'front_eps': 15, 'front_count': 39, 'eps': 26, 'boost': 1.2, 'limit': 100, 'scorer': 'tension-v4', 'type_thresholds': {'energy': 0.55, 'action': 0.42, 'dialog': 0.35, 'reveal': 0.34, 'intimacy': 0.5, 'suspense': 0.34, 'tension': 0.36, 'performance': 0.38}}"
+      "detail": "{'front_eps': 15, 'front_count': 39, 'eps': 26, 'boost': 1.2, 'limit': 100, 'scorer': 'tension-v5', 'type_thresholds': {'energy': 0.55, 'action': 0.42, 'dialog': 0.35, 'reveal': 0.34, 'intimacy': 0.5, 'suspense': 0.34, 'tension': 0.36, 'performance': 0.38}, 'dyn_weights': {'onset': 0.55, 'dynamic': 0.3, 'cutpace': 0.35, 'speech': 0.25}, 'semantic': {'enabled': False, 'judged': 0, 'cached': 0, 'failed': 0}}"
     },
     {
       "name": "第3集 tension 有情绪/结构证据",
       "ok": true,
-      "detail": "['audio', 'dialog', 'emotion', 'structure', 'visual']"
+      "detail": "['audio', 'dialog', 'emotion', 'rhythm', 'structure', 'visual']"
     },
     {
       "name": "同一输入两次结果完全一致",

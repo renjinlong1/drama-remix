@@ -1,0 +1,102 @@
+{
+  "when": "2026-12-15 16:25:19",
+  "total": 19,
+  "failed": 0,
+  "checks": [
+    {
+      "name": "集级基线取冲击中位数",
+      "ok": true,
+      "detail": "0.1"
+    },
+    {
+      "name": "静默后爆发 onset 触发",
+      "ok": true,
+      "detail": "1.0"
+    },
+    {
+      "name": "冲击落差 dynamic 触发",
+      "ok": true,
+      "detail": "1.0"
+    },
+    {
+      "name": "语速突变 speech 触发",
+      "ok": true,
+      "detail": "0.933"
+    },
+    {
+      "name": "持续平响不误判为爆发",
+      "ok": true,
+      "detail": "{'onset': 0.0, 'dynamic': 0.0, 'cutpace': 0.0, 'speech': 0.0}"
+    },
+    {
+      "name": "持续平响无冲击落差",
+      "ok": true,
+      "detail": "{'onset': 0.0, 'dynamic': 0.0, 'cutpace': 0.0, 'speech': 0.0}"
+    },
+    {
+      "name": "v5 meta 标注真实版本",
+      "ok": true,
+      "detail": "tension-v5"
+    },
+    {
+      "name": "v5 meta 带权重",
+      "ok": true,
+      "detail": "{'onset': 0.55, 'dynamic': 0.3, 'cutpace': 0.35, 'speech': 0.25}"
+    },
+    {
+      "name": "v4 meta 无动态权重",
+      "ok": true,
+      "detail": "{}"
+    },
+    {
+      "name": "v4 下两条目标并列（绝对冲击相同）",
+      "ok": true,
+      "detail": "1"
+    },
+    {
+      "name": "v5 下爆发候选拿到强 onset/dynamic",
+      "ok": true,
+      "detail": "{'onset': 1.0, 'dynamic': 1.0, 'cutpace': 0.0, 'speech': 0.0}"
+    },
+    {
+      "name": "v5 把爆发候选顶到第一",
+      "ok": true,
+      "detail": "1"
+    },
+    {
+      "name": "每条候选都带 _dyn 信号",
+      "ok": true,
+      "detail": "[{'onset': 1.0, 'dynamic': 1.0, 'cutpace': 0.0, 'speech': 0.0}, {'onset': 0.6, 'dynamic': 0.6, 'cutpace': 0.0, 'speech': 0.0}]"
+    },
+    {
+      "name": "动态信号进入 signals 可解释字段",
+      "ok": true,
+      "detail": "['audio', 'confront', 'dialog', 'dyn_cutpace', 'dyn_dynamic', 'dyn_onset', 'dyn_speech', 'emotion', 'escalation', 'intensity', 'intimacy', 'motion', 'position', 'power', 'reveal', 'stillness', 'suspctx', 'suspense', 'turn', 'vulnerability']"
+    },
+    {
+      "name": "未指定版本时默认 v5",
+      "ok": true,
+      "detail": "tension-v5"
+    },
+    {
+      "name": "v4 回退时候选不带 _dyn 内容",
+      "ok": true,
+      "detail": "[None, None]"
+    },
+    {
+      "name": "v4 回退时两条目标分数相同",
+      "ok": true,
+      "detail": "(9.64, 9.64)"
+    },
+    {
+      "name": "动态信号不显著拖慢识别（<400ms）",
+      "ok": true,
+      "detail": "3ms"
+    },
+    {
+      "name": "同一输入结果确定",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}

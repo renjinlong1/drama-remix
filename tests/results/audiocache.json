@@ -1,0 +1,102 @@
+{
+ "when": "2026-12-15 16:24:42",
+ "total": 19,
+ "failed": 0,
+ "checks": [
+  {
+   "name": "首次生成成功",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "生成的是纯音频",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "归一音频时长与源一致（±0.25s）",
+   "ok": true,
+   "detail": "12.10s"
+  },
+  {
+   "name": "二次调用命中同一文件",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "命中时不重写内容",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "命中时不留临时文件",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "无音轨返回 None",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "文件不存在返回 None",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "关闭开关时不命中",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "素材 mtime 变化 → 换键",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "clear 清空",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "film 与 episode 口径的片段键不同",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "film 模式出片成功",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "episode 模式出片成功",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "两种口径成片时长一致（±0.3s）",
+   "ok": true,
+   "detail": "38.6 vs 38.55"
+  },
+  {
+   "name": "film 响度在 -16 LUFS 附近",
+   "ok": true,
+   "detail": "-16.0"
+  },
+  {
+   "name": "episode 响度在 -16 LUFS 附近",
+   "ok": true,
+   "detail": "-16.0"
+  },
+  {
+   "name": "两种口径响度接近（±1.0 LU）",
+   "ok": true,
+   "detail": "-16.0 vs -16.0"
+  },
+  {
+   "name": "出片后音频缓存已写入",
+   "ok": true,
+   "detail": ""
+  }
+ ]
+}

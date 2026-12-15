@@ -1,5 +1,5 @@
 {
-  "when": "2026-12-14 09:32:07",
+  "when": "2026-12-15 16:24:45",
   "total": 16,
   "failed": 0,
   "checks": [
@@ -31,7 +31,7 @@
     {
       "name": "接口立即受理并返回方案数",
       "ok": true,
-      "detail": "{'ok': True, 'total': 3, 'dir': 'C:\\\\Users\\\\ADMINI~1\\\\AppData\\\\Local\\\\Temp\\\\dc_ac_batch_s1zm3kd6\\\\批量测试_20261214-093207', 'plans': [{'index': 1, 'name': '甜宠', 'topic': '', 'target': 60.0, 'style': 'tight', 'transition': 'auto', 'relax': False}, {'index': 2, 'name': '炸掉', 'topic': '', 'target': 45.0, 'style': 'calm', 'transition': 'auto', 'relax': False}, {'index': 3, 'name': '舒缓', 'topic': '', 'target': 90.0, 'style': 'calm', 'transition': 'soft', 'relax': False}]}"
+      "detail": "{'ok': True, 'total': 3, 'dir': 'C:\\\\Users\\\\ADMINI~1\\\\AppData\\\\Local\\\\Temp\\\\dc_ac_batch_yun0eumy\\\\批量测试_20261215-162445', 'plans': [{'index': 1, 'name': '甜宠', 'topic': '', 'target': 60.0, 'style': 'tight', 'transition': 'auto', 'relax': False}, {'index': 2, 'name': '炸掉', 'topic': '', 'target': 45.0, 'style': 'calm', 'transition': 'auto', 'relax': False}, {'index': 3, 'name': '舒缓', 'topic': '', 'target': 90.0, 'style': 'calm', 'transition': 'soft', 'relax': False}]}"
     },
     {
       "name": "任务整体不因单条失败而 error",

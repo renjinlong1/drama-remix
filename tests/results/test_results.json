@@ -1,5 +1,5 @@
 {
-  "time": "2026-12-14 09:33:36",
+  "time": "2026-12-15 16:26:21",
   "cases": 9,
   "passed": 9,
   "checks": 110,
@@ -16,16 +16,16 @@
       "detail": "30 -> 10"
     }
   ],
-  "elapsed_s": 17.8,
+  "elapsed_s": 20.7,
   "temp_before": {
     "render_dirs": 0,
     "render_files": 0,
-    "thumbs": 2038
+    "thumbs": 2028
   },
   "temp_after": {
     "render_dirs": 0,
     "render_files": 0,
-    "thumbs": 2038
+    "thumbs": 2028
   },
   "records": [
     {
@@ -166,11 +166,11 @@
         {
           "name": "结果一致",
           "ok": true,
-          "detail": "5942bc9b6af10102 / 5942bc9b6af10102"
+          "detail": "c3d549f8cb350108 / c3d549f8cb350108"
         }
       ],
       "errors": [],
-      "fingerprint": "5942bc9b6af10102"
+      "fingerprint": "c3d549f8cb350108"
     },
     {
       "case": "h264_720x1280_45s",
@@ -228,11 +228,11 @@
         {
           "name": "结果一致",
           "ok": true,
-          "detail": "5c384fc1640cce25 / 5c384fc1640cce25"
+          "detail": "2aba781333fb100d / 2aba781333fb100d"
         }
       ],
       "errors": [],
-      "fingerprint": "5c384fc1640cce25"
+      "fingerprint": "2aba781333fb100d"
     },
     {
       "case": "mkv_720x1280_15s",
@@ -290,7 +290,7 @@
         {
           "name": "结果一致",
           "ok": true,
-          "detail": "e03c748613cd844f / e03c748613cd844f"
+          "detail": "78fc4fb7e9e03cf0 / 78fc4fb7e9e03cf0"
         },
         {
           "name": "成片存在",
@@ -309,7 +309,7 @@
         }
       ],
       "errors": [],
-      "fingerprint": "e03c748613cd844f",
+      "fingerprint": "78fc4fb7e9e03cf0",
       "render": {
         "duration": 60.18,
         "size_kb": 34200.1,
@@ -558,7 +558,7 @@
         {
           "name": "结果一致",
           "ok": true,
-          "detail": "624158841f3f98f0 / 624158841f3f98f0"
+          "detail": "bf977147589619aa / bf977147589619aa"
         },
         {
           "name": "成片存在",
@@ -577,7 +577,7 @@
         }
       ],
       "errors": [],
-      "fingerprint": "624158841f3f98f0",
+      "fingerprint": "bf977147589619aa",
       "render": {
         "duration": 60.07,
         "size_kb": 32785.9,

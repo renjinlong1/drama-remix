@@ -1,0 +1,97 @@
+{
+  "when": "2026-12-15 16:25:20",
+  "total": 18,
+  "failed": 0,
+  "checks": [
+    {
+      "name": "未配置时语义复判关闭",
+      "ok": true,
+      "detail": "{'enabled': False, 'judged': 0, 'cached': 0, 'failed': 0}"
+    },
+    {
+      "name": "未配置时候选无 _sem",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "judge 被调用",
+      "ok": true,
+      "detail": "1"
+    },
+    {
+      "name": "语义复判标记为开启",
+      "ok": true,
+      "detail": "{'enabled': True, 'judged': 18, 'cached': 0, 'failed': 0}"
+    },
+    {
+      "name": "候选带 _sem 字段",
+      "ok": true,
+      "detail": "6"
+    },
+    {
+      "name": "语义分在 0~1",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "语义分进入 signals 可解释维度",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "高分语义候选有 semantic 证据",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "第二次命中缓存不新增 judge 调用",
+      "ok": true,
+      "detail": "(1, 1)"
+    },
+    {
+      "name": "两次结果一致",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "judge 失败不抛异常",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "统计里记录了失败",
+      "ok": true,
+      "detail": "{'enabled': True, 'judged': 0, 'cached': 0, 'failed': 18}"
+    },
+    {
+      "name": "失败时候选排序不受影响",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "非数字归 0",
+      "ok": true,
+      "detail": "{'score': 0.0, 'tags': [], 'note': ''}"
+    },
+    {
+      "name": "缺项补 0 分",
+      "ok": true,
+      "detail": "{'score': 0.0, 'tags': [], 'note': ''}"
+    },
+    {
+      "name": "越界分数裁到 1",
+      "ok": true,
+      "detail": "{'score': 1.0, 'tags': [], 'note': ''}"
+    },
+    {
+      "name": "返回不足长度补齐",
+      "ok": true,
+      "detail": "4"
+    },
+    {
+      "name": "无端点时抛错（由上层降级）",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}

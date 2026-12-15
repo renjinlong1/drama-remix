@@ -12,6 +12,7 @@ import random
 import re
 
 from . import project as proj_mod
+from . import hooksem
 
 # ── 词库：短剧高频冲突信号 ───────────────────────────────────────────
 LEX = {
@@ -802,6 +803,7 @@ def _mk_beat(ep: dict, group: list[dict], lead: float, tail: float) -> dict:
         "cues": len(group),
         "score": round(max(0.0, score), 3),
         "hits": hits[:6],
+        "_density": dens,          # v5 语速突变信号用；不参与 v4 任何判定
     }
 
 
@@ -1003,7 +1005,13 @@ TYPE_THRESH = {"energy": 0.55, "action": 0.42, "dialog": 0.35, "reveal": 0.34,
 
 # 识别口径版本号：改了词库 / 阈值 / 权重就往上加一位，
 # 存进 hook_meta，排查"同一条候选为什么和上次不一样"时能对上版本。
-HOOK_SCORER = "tension-v4"
+# tension-v5：在 v4 基础上补四类"本地动态信号"（爆发突增 / 动态范围 /
+# 切镜密度 / 语速突变），全部由已扫描的 acts/beats 派生，零额外解码。
+# 这些信号只作排序加成与可解释维度，不改变类型判定，v4 契约完整保留。
+HOOK_SCORER = "tension-v5"
+HOOK_SCORER_V4 = "tension-v4"      # 回退锚点：项目可显式指定旧口径
+# v5 四类信号的排序权重（温和，单类上限受 _clamp01 约束在 0~1）
+V5_DYN_WEIGHTS = {"onset": 0.55, "dynamic": 0.30, "cutpace": 0.35, "speech": 0.25}
 
 
 _IDENT_PRE = re.compile(
@@ -1262,6 +1270,14 @@ def classify_candidate(c: dict, *, conflict_words: set, reveal_words: set,
         # 戏点 / 情感各自的细分依据
         "power": 1.0 if power else 0.0, "escalation": esc, "vulnerability": vuln,
     }
+    # v5 动态信号：只作可解释维度展示，不进入 8 类强度 / 类型判定
+    dyn = c.get("_dyn")
+    if isinstance(dyn, dict):
+        for k in ("onset", "dynamic", "cutpace", "speech"):
+            signals["dyn_" + k] = float(dyn.get(k, 0.0))
+    sem = c.get("_sem")
+    if isinstance(sem, dict):
+        signals["semantic"] = float(sem.get("score", 0.0))
 
     evidence: list[dict] = []
     if conflict_hits:
@@ -1314,6 +1330,26 @@ def classify_candidate(c: dict, *, conflict_words: set, reveal_words: set,
                          "note": "画面冲击 / 运动强度"})
     if audio:
         evidence.append({"kind": "audio", "strength": audio, "note": "声音强度"})
+    if isinstance(dyn, dict):
+        # 只展示达到可感知强度的动态信号，避免每条候选都挂四条噪声证据
+        dparts = []
+        if dyn.get("onset", 0) >= 0.5:
+            dparts.append("静默后爆发")
+        if dyn.get("dynamic", 0) >= 0.5:
+            dparts.append("冲击落差大")
+        if dyn.get("cutpace", 0) >= 0.5:
+            dparts.append("快切")
+        if dyn.get("speech", 0) >= 0.5:
+            dparts.append("语速骤升")
+        if dparts:
+            evidence.append({"kind": "rhythm", "strength": max(
+                float(dyn.get(k, 0.0)) for k in V5_DYN_WEIGHTS),
+                "note": "节奏张力：" + " / ".join(dparts)})
+    sem = c.get("_sem")
+    if isinstance(sem, dict) and float(sem.get("score", 0.0)) >= 0.45:
+        tags = " / ".join(sem.get("tags") or []) or (sem.get("note") or "语义张力")
+        evidence.append({"kind": "semantic", "strength": float(sem["score"]),
+                         "note": "语义复判：" + tags})
     if c.get("at_end"):
         evidence.append({"kind": "structure", "strength": 0.6, "note": "落在集末"})
     if not has_dialog:
@@ -1742,9 +1778,69 @@ def _focus_signals(beats: list[dict], i: int) -> dict:
     }
 
 
+def _ep_profile(beats: list[dict]) -> dict:
+    """按集汇总的冲击 / 语速基准，供 v5 动态信号做"相对本集"的归一。
+
+    不同剧的配乐响度、运镜幅度、语速差好几倍，用绝对阈值会把整部剧判成
+    同一种信号（v4 已对 act/aud/vis 做过按剧归一，这里沿用同一思路到集级）。
+    """
+    by_ep: dict[int, list[dict]] = {}
+    for b in beats:
+        by_ep.setdefault(int(b["ep"]), []).append(b)
+    prof: dict[int, dict] = {}
+    for ep, bs in by_ep.items():
+        acts = sorted(float(b.get("act") or 0.0) for b in bs)
+        dens = [float(b.get("_density", 0.0)) for b in bs]
+        # 冲击中位数作基线：只有明显高于本集中位数的才算"爆发"
+        base = acts[len(acts) // 2] if acts else 0.0
+        prof[ep] = {
+            "act_base": base,
+            "act_hi": max(acts) if acts else 0.0,
+            "dens_base": (sum(dens) / len(dens)) if dens else 0.0,
+        }
+    return prof
+
+
+def _dyn_signals(win: list[dict], focus: list[dict], prof: dict,
+                 act_ref: float) -> dict:
+    """v5 四类本地动态信号（0~1）。全部来自已扫描数据，不解码视频。
+
+    onset   爆发突增：窗口峰值冲击相对「本集冲击基线」的跃升 + 冲击前置度。
+             静默一拍后的突然爆发（巴掌 / 摔杯）在这里拿高分，持续背景吵闹拿低分。
+    dynamic 动态范围：窗口内冲击最大值与最小值的差，突出"一击致命"而非持续平响。
+    cutpace 切镜密度：窗口内节拍数 / 秒，争吵 / 追逐戏切镜快，过场慢。
+    speech  语速突变：开场语速相对本集平均语速的跃升，质问 / 连珠炮台词的标志。
+    """
+    if not win:
+        return {"onset": 0.0, "dynamic": 0.0, "cutpace": 0.0, "speech": 0.0}
+    ep = int(win[0]["ep"])
+    p = prof.get(ep, {"act_base": 0.0, "act_hi": act_ref, "dens_base": 0.0})
+    acts = [float(b.get("act") or 0.0) for b in win]
+    peak = max(acts) if acts else 0.0
+    lo = min(acts) if acts else 0.0
+
+    # onset：峰值超出本集基线的程度（相对本剧冲击基准归一）
+    base = float(p["act_base"])
+    onset = _clamp01(max(0.0, peak - base) / max(1.0, act_ref))
+    dynamic = _clamp01((peak - lo) / max(1.0, act_ref))
+
+    # cutpace：每秒节拍数，0.45 拍/秒≈过场，1.2 拍/秒≈快切争吵
+    dur = max(0.5, float(win[-1]["g1"]) - float(win[0]["g0"]))
+    cutpace = _clamp01((len(win) / dur - 0.45) / 0.75)
+
+    # speech：开场（focus 首拍）语速相对本集平均的跃升
+    dens = [float(b.get("_density", 0.0)) for b in (focus or win[:1])]
+    f_dens = max(dens) if dens else 0.0
+    speech = _clamp01((f_dens - float(p["dens_base"])) / 0.5)
+
+    return {"onset": round(onset, 3), "dynamic": round(dynamic, 3),
+            "cutpace": round(cutpace, 3), "speech": round(speech, 3)}
+
+
 def find_highlights(beats: list[dict], top_k: int = 100,
                     min_dur: float = 4.5, max_dur: float = 20.0,
                     min_keep: int = 100, seed: int | None = None,
+                    proj: dict | None = None, sem_stat_out: dict | None = None,
                     extra_visual: list[dict] | None = None,
                     visual_reserve: int = 8, type_quota: int = 1,
                     front_eps: int = FRONT_EPS,
@@ -1790,6 +1886,10 @@ def find_highlights(beats: list[dict], top_k: int = 100,
     # （实测某 80 集项目 6 条高情绪候选有 3 条被判 action，motion 0.63~0.70
     #   全部来自普通对话场景的运镜）。
     vis_ref = max(0.45, _pct([float(b.get("vis") or 0.0) for b in beats], 0.75, 0.55))
+    # v5：按集基准 + 动态信号。老项目（hook_scorer=tension-v4）传 v5=False，
+    # 打分与展示完全回到 v4，保证可回退。
+    use_v5 = str((proj or {}).get("hook_scorer") or HOOK_SCORER) != HOOK_SCORER_V4
+    ep_prof = _ep_profile(beats) if use_v5 else {}
     sig_cache: dict[int, dict] = {}
     for i in range(n):
         for take in (1, 2, 3, 4, 5):
@@ -1862,6 +1962,17 @@ def find_highlights(beats: list[dict], top_k: int = 100,
                      + 0.7 * sigs["esc"]
                      + (0.7 if short_strong else 0.0)
                      + (1.6 if at_end else 0.0))
+            # v5 动态信号：只加排序分，不参与类型判定（v4 契约不动）。
+            # 权重温和（四类合计最多约 1.45 分），不会让明显差的候选翻盘，
+            # 只在势均力敌时把"静默后爆发 / 快切质问"顶到前面。
+            # 开场 1~2 拍：与 _focus_signals 同一口径（短拍拼下一拍）
+            f_beats = [beats[i]]
+            if (float(beats[i].get("dur") or 0.0) < 2.5 and i + 1 < len(beats)
+                    and beats[i + 1]["ep"] == beats[i]["ep"]):
+                f_beats = [beats[i], beats[i + 1]]
+            dyn = _dyn_signals(win, f_beats, ep_prof, act_ref) if use_v5 else None
+            if dyn:
+                score += sum(V5_DYN_WEIGHTS[k] * dyn[k] for k in V5_DYN_WEIGHTS)
             cands.append({
                 "g0": g0, "g1": g1,
                 "dur": round(dur, 3), "ep": win[0]["ep"],
@@ -1889,6 +2000,7 @@ def find_highlights(beats: list[dict], top_k: int = 100,
                 "_susp_ctx": susp_ctx,
                 "_emo_sig": sigs["emo_sig"], "_turn_sig": sigs["turn_sig"],
                 "_conf_sig": sigs["conf_sig"], "_susp_sig": sigs["susp_sig"],
+                "_dyn": dyn,           # v5 动态信号；可视化/解释用，v4 下为 None
             })
 
     # 视觉候选的分数来自另一套量纲（事件强度约 0.85~3），直接混排会被台词分
@@ -1911,6 +2023,18 @@ def find_highlights(beats: list[dict], top_k: int = 100,
             c["_burst"] = round(min(2.6, float(c.get("_burst") or 0.0) / act_ref), 3)
             c["_a"] = round(min(2.0, float(c.get("_a") or 0.0) / aud_ref), 3)
             cands.append(c)
+
+    # 可选 LLM 语义复判（默认关闭）：在 rank_score 计算之前给候选加分，
+    # 让"反讽 / 隐含身份 / 情绪暗流"这类规则抓不到的强钩子进入前列。
+    # 语义层只改 score 与可解释字段，不改类型判定；任何失败都由 hooksem 内部降级。
+    sem_cfg = (proj or {}).get("hook_semantic")
+    if isinstance(sem_stat_out, dict):
+        sem_stat_out.update({"enabled": False, "judged": 0, "cached": 0, "failed": 0})
+    if hooksem.enabled(sem_cfg):
+        judge = hooksem.get_judge() or hooksem.make_judge(sem_cfg)
+        stat = hooksem.score_candidates(cands, judge=judge, cfg=sem_cfg)
+        if isinstance(sem_stat_out, dict):
+            sem_stat_out.update(stat)
 
     # 统一补齐类型 / 证据 / 质量 / 排序分；不合格的直接挡在门外（L0 轻量门槛）
     ep_count = len({c["ep"] for c in cands}) or 1
@@ -2182,10 +2306,10 @@ def hook_batch(proj: dict, exclude: list[dict] | None = None,
     attach_acts(beats, acts)
     visual = find_visual_highlights(proj, beats, acts)
     sd = proj.get("hook_seed") if seed is None else seed
-    return find_highlights(beats, top_k=lim, min_keep=mk, seed=sd,
+    return find_highlights(beats, top_k=lim, min_keep=mk, seed=sd, proj=proj,
                            extra_visual=visual, exclude=exclude,
                            exclude_keys=exclude_keys, allow_old=allow_old,
-                           want_pool=True)
+                           want_pool=True)   # 语义复判状态经候选 _sem 字段携带
 
 
 def analyze(proj: dict, seed: int | None = None,
@@ -2230,12 +2354,14 @@ def analyze(proj: dict, seed: int | None = None,
         hl = [dict(c) for c in cur_items]
         for i, h in enumerate(hl):
             h["id"] = i
+    sem_stat: dict = {"enabled": False, "judged": 0, "cached": 0, "failed": 0}
     if not hl:
         shown = set(proj.get("hook_shown") or [])
         current = set(proj.get("hook_current") or [])
-        hl = find_highlights(beats, top_k=lim, min_keep=lim, seed=sd,
+        hl = find_highlights(beats, top_k=lim, min_keep=lim, seed=sd, proj=proj,
                              extra_visual=visual, exclude=exclude,
-                             exclude_keys=(shown - current) if not exclude else None)
+                             exclude_keys=(shown - current) if not exclude else None,
+                             sem_stat_out=sem_stat)
     return {
         "beats": beats,
         "highlights": hl,
@@ -2247,8 +2373,14 @@ def analyze(proj: dict, seed: int | None = None,
             "boost": FRONT_BOOST,
             "limit": lim,
             # 识别口径版本 + 各类门槛：结果有疑问时能对上"当时用的是哪套规则"
-            "scorer": HOOK_SCORER,
+            "scorer": (HOOK_SCORER_V4 if (proj.get("hook_scorer") == HOOK_SCORER_V4)
+                       else HOOK_SCORER),
             "type_thresholds": dict(TYPE_THRESH),
+            # v5 动态信号权重（可解释 / 复现）；v4 口径下为空
+            "dyn_weights": ({} if proj.get("hook_scorer") == HOOK_SCORER_V4
+                            else dict(V5_DYN_WEIGHTS)),
+            # 可选语义复判状态（默认关闭，失败降级）
+            "semantic": dict(sem_stat),
         },
         "acts": len(acts),
         "visual_cands": len(visual),

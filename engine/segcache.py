@@ -47,8 +47,13 @@ def _sig(path: str) -> str:
 
 
 def make_key(ep: dict, seg: dict, w: int, h: int, fit: str, crf: int,
-             preset: str, vbitrate: int, audio_kbps: int) -> str:
-    """片段键。任何影响画面 / 声音的入参都必须进来，否则会串片。"""
+             preset: str, vbitrate: int, audio_kbps: int,
+             audio_tag: str = "film") -> str:
+    """片段键。任何影响画面 / 声音的入参都必须进来，否则会串片。
+
+    audio_tag：音频口径（film = 源音频最后由整片归一出片；ep:<key> = 按集归一缓存），
+    不同口径切出来的音频不一样，必须分键。
+    """
     parts = [
         _sig(ep.get("path") or ""),
         f"{float(seg.get('start') or 0):.3f}",
@@ -57,6 +62,7 @@ def make_key(ep: dict, seg: dict, w: int, h: int, fit: str, crf: int,
         f"crf{int(crf)}|{preset}",
         f"vb{int(vbitrate)}|ab{int(audio_kbps)}",
         f"fi{float(seg.get('fade_in') or 0):.3f}|fo{float(seg.get('fade_out') or 0):.3f}",
+        f"an:{audio_tag}",
     ]
     return hashlib.sha1("|".join(parts).encode("utf-8", "ignore")).hexdigest()
 
