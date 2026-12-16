@@ -24,7 +24,8 @@ CHECK = "--check" in sys.argv
 DIRS = ("engine", "web", "bin", "runtime", "docs")
 # 根目录里带上的文件
 FILES = ("app.py", "launcher.py", "启动.bat", "启动应用.bat", "枫的瞬剪.vbs",
-         "生成桌面快捷方式.bat", "安装依赖.bat", "使用说明.md", "新电脑使用说明.txt")
+         "生成桌面快捷方式.bat", "生成桌面启动器.py", "安装依赖.bat",
+         "使用说明.md", "新电脑使用说明.txt")
 # zip 里保留空目录结构，用户解压后不用手动建
 EMPTY_DIRS = ("projects", "data", "data/thumbs", "data/uploads", "output")
 SKIP_PARTS = {"__pycache__", ".git", "发布", ".idea", ".vscode"}
