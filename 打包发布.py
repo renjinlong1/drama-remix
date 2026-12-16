@@ -23,7 +23,8 @@ CHECK = "--check" in sys.argv
 # 完整打包的目录（运行时与二进制不在 git 里，但发布包必须带）
 DIRS = ("engine", "web", "bin", "runtime", "docs")
 # 根目录里带上的文件
-FILES = ("app.py", "启动.bat", "安装依赖.bat", "使用说明.md", "新电脑使用说明.txt")
+FILES = ("app.py", "launcher.py", "启动.bat", "启动应用.bat", "安装依赖.bat",
+         "使用说明.md", "新电脑使用说明.txt")
 # zip 里保留空目录结构，用户解压后不用手动建
 EMPTY_DIRS = ("projects", "data", "data/thumbs", "data/uploads", "output")
 SKIP_PARTS = {"__pycache__", ".git", "发布", ".idea", ".vscode"}

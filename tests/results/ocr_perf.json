@@ -1,0 +1,56 @@
+{
+  "when": "2026-12-16 11:20:29",
+  "n_ep": 4,
+  "base": {
+    "wall": 98.1,
+    "cpu": 1426.8,
+    "pct": 1454
+  },
+  "optimized_serial": {
+    "wall": 51.14,
+    "cpu": 167.39,
+    "pct": 327.0,
+    "meta": {
+      "eps": 4,
+      "cues": 113,
+      "secs": 51.1,
+      "empty": 0
+    }
+  },
+  "optimized": {
+    "wall": 32.43,
+    "cpu": 159.66,
+    "pct": 492.0,
+    "meta": {
+      "eps": 4,
+      "cues": 113,
+      "secs": 79.6,
+      "empty": 0
+    }
+  },
+  "speedup": 3.02,
+  "cpu_reduction_pct": 66,
+  "checks": [
+    {
+      "name": "并发结果与串行结果逐条一致（start/end/text）",
+      "ok": true,
+      "detail": "113 vs 113"
+    },
+    {
+      "name": "墙钟提速 ≥50%（实测 67%）",
+      "ok": true,
+      "detail": "98.1s → 32.43s"
+    },
+    {
+      "name": "CPU 占用强度下降 ≥50%（实测 66%）",
+      "ok": true,
+      "detail": "1454% → 492.0%"
+    },
+    {
+      "name": "优化版两次结果一致",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "failed": 0
+}

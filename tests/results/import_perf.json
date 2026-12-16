@@ -1,0 +1,27 @@
+{
+  "when": "2026-12-16 11:17:02",
+  "project": "Never Kiss Your Straight Roommate",
+  "n_acts": 4,
+  "n_ocr": 1,
+  "cpu_note": "本进程 CPU 时间/墙钟时间；ffmpeg 子进程另计",
+  "probe": {
+    "wall": 0.897,
+    "cpu": 2.312,
+    "cpu_pct": 257.7
+  },
+  "ocr": {
+    "wall": 11.915,
+    "cpu": 37.531,
+    "cpu_pct": 315.0
+  },
+  "acts": {
+    "wall": 4.37,
+    "cpu": 2.031,
+    "cpu_pct": 46.5
+  },
+  "analyze": {
+    "wall": 0.091,
+    "cpu": 0.078,
+    "cpu_pct": 85.6
+  }
+}

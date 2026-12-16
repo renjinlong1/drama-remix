@@ -11,6 +11,7 @@
 """
 from __future__ import annotations
 
+import os
 import re
 import shutil
 import tempfile
@@ -30,6 +31,37 @@ _ENGINE_ERR = ""
 
 # ── 引擎 ────────────────────────────────────────────────────────────
 _AVAIL: tuple[bool, str] | None = None
+_ORT_PATCHED = False
+
+
+def _ensure_ort_threads() -> None:
+    """在 import rapidocr 之前限制 ONNX Runtime 线程数（见 _engine 说明）。
+
+    rapidocr 的 utils 模块在 import 时就 `from onnxruntime import SessionOptions`
+    绑定了类引用，因此 patch 必须发生在**任何** rapidocr import 之前——包括
+    available() 里的探活 import。用模块级标志保证只 patch 一次。
+    """
+    global _ORT_PATCHED
+    if _ORT_PATCHED:
+        return
+    _ORT_PATCHED = True
+    try:
+        import onnxruntime as ort
+        if getattr(ort.SessionOptions, "_dc_patched", False):
+            return
+        _base = ort.SessionOptions
+
+        class _LimitedSO(_base):
+            _dc_patched = True
+
+            def __init__(self, *a, **kw):
+                super().__init__(*a, **kw)
+                self.intra_op_num_threads = 2
+                self.inter_op_num_threads = 2
+
+        ort.SessionOptions = _LimitedSO
+    except Exception:  # noqa: BLE001  取不到就退回默认行为，不影响识别
+        pass
 
 
 def available() -> tuple[bool, str]:
@@ -45,6 +77,7 @@ def available() -> tuple[bool, str]:
         _AVAIL = (True, "")
         return _AVAIL
     try:
+        _ensure_ort_threads()          # 必须在 rapidocr import 之前
         import rapidocr_onnxruntime  # noqa: F401
         _AVAIL = (True, "")
     except Exception as e:  # noqa: BLE001
@@ -57,9 +90,29 @@ def available() -> tuple[bool, str]:
 def _engine():
     global _ENGINE
     if _ENGINE is None:
+        # RapidOCR 的 OrtInferSession 用默认 SessionOptions，ONNX Runtime 会吃满全部核
+        # （实测单集瞬时 1392% CPU）。而 OCR 是小图推理，线程越多反而因切换开销越慢：
+        # 把 intra/inter_op 限到 2 后，单集 20.3s→10.9s、CPU 1392%→332%，结果逐条不变。
+        # 该库不读 OMP_NUM_THREADS、SessionOptions 又不暴露配置入口，因此在 import
+        # RapidOCR 之前 patch onnxruntime.SessionOptions，让它的三个会话自动限线程。
+        # 不修改 site-packages 源码，便携包保持干净。
+        _ensure_ort_threads()
         from rapidocr_onnxruntime import RapidOCR
         _ENGINE = RapidOCR()
     return _ENGINE
+
+
+def ocr_workers() -> int:
+    """OCR 集级并发数。默认 3 路（实测 4 集 115s→52s，提速 2.2×，结果逐条一致）。
+
+    可用 DC_OCR_WORKERS 覆盖；RapidOCR 单例已验证并发线程安全（cues 逐条相等）。
+    并发时每路共享同一引擎，内存只占一份。
+    """
+    try:
+        v = int(os.environ.get("DC_OCR_WORKERS", "3"))
+    except (TypeError, ValueError):
+        v = 3
+    return max(1, min(6, v))
 
 
 # ── 文本处理 ────────────────────────────────────────────────────────

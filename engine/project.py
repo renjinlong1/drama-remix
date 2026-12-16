@@ -248,18 +248,48 @@ def apply_ocr(proj: dict, progress=None, force: bool = False,
     if not targets:
         return {"eps": 0, "cues": 0, "secs": 0.0, "empty": 0}
 
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+
     total_cues = 0
     empty = 0
     secs = 0.0
     n = len(targets)
-    for i, ep in enumerate(targets):
-        label = f"第 {ep['idx']} 集"
+    workers = ocrsubs.ocr_workers()
+    # 集级并发：RapidOCR 单引擎已实测并发安全（cues 逐条与串行一致）。
+    # 引擎本身限到 2 线程，并发 3 路总 CPU 约 600%，远低于旧的 1392%，
+    # 但墙钟时间按集数缩短。结果按 targets 原位写回，顺序与串行完全一致。
+    done = 0
+    results: dict[int, dict] = {}
 
-        def sub_progress(p: float, m: str, _i=i, _lab=label):
+    def one(idx: int, ep: dict):
+        r = ocrsubs.ocr_video(ep["path"], fps=fps, progress=None, label="")
+        return idx, ep, r
+
+    pool = ThreadPoolExecutor(max_workers=workers)
+    try:
+        futs = {pool.submit(one, i, ep): (i, ep) for i, ep in enumerate(targets)}
+        for fut in as_completed(futs):
+            i, ep = futs[fut]
+            try:
+                _i, _ep, r = fut.result()
+            except Exception as e:      # noqa: BLE001 单集失败不拖垮整次导入
+                print(f"[ocr] 第{ep['idx']}集识别失败：{e}", flush=True)
+                # 失败集按空结果处理，行为与旧版"识别不出"一致
+                r = {"cues": [], "frames": 0, "hit_frames": 0,
+                     "ocr_calls": 0, "secs": 0.0}
+            results[i] = (ep, r)
+            done += 1
             if progress:
-                progress((_i + min(0.98, p)) / n * 100, f"{_lab} · {m}")
+                # 进度只按完成数推进，保证单调，不因并发完成顺序回跳
+                progress(done / n * 100,
+                         f"第 {ep['idx']} 集 · 识别出 {len(r['cues'])} 句台词"
+                         f"（{done}/{n} 集）")
+    finally:
+        pool.shutdown(wait=True)
 
-        r = ocrsubs.ocr_video(ep["path"], fps=fps, progress=sub_progress, label="")
+    # 按 targets 原顺序回填，确保 episodes 顺序、缓存内容、统计与串行一致
+    for i, ep in enumerate(targets):
+        _e, r = results[i]
         srt = out_dir / f"ep{ep['idx']:02d}.srt"
         ocrsubs.write_srt(r["cues"], srt)
         ep["cues"] = r["cues"]
@@ -272,9 +302,6 @@ def apply_ocr(proj: dict, progress=None, force: bool = False,
         secs += r["secs"]
         if not r["cues"]:
             empty += 1
-        if progress:
-            progress((i + 1) / n * 100,
-                     f"{label} · 识别出 {len(r['cues'])} 句台词（{i + 1}/{n} 集）")
 
     proj["sub_episodes"] = sum(1 for e in proj["episodes"] if e["cues"])
     proj["ocr_eps"] = sum(1 for e in proj["episodes"] if e.get("sub_source") == "ocr")

@@ -1,5 +1,5 @@
 {
-  "when": "2026-12-15 16:26:23",
+  "when": "2026-12-16 11:20:51",
   "total": 16,
   "failed": 0,
   "checks": [
@@ -16,22 +16,22 @@
     {
       "name": "归档可列出",
       "ok": true,
-      "detail": "[{'file': '撤销测试剧_20261215-162623.json', 'name': '撤销测试剧', 'episodes': 1, 'folder': 'C:\\\\Users\\\\ADMINI~1\\\\AppData\\\\Local\\\\Temp\\\\dc_undo_46uimc07\\\\素材', 'folder_ok': True, 'when': '2026-12-15 16:26', 'has_act': True}]"
+      "detail": "[{'file': '撤销测试剧_20261216-112051.json', 'name': '撤销测试剧', 'episodes': 1, 'folder': 'C:\\\\Users\\\\ADMINI~1\\\\AppData\\\\Local\\\\Temp\\\\dc_undo_z6s4pl18\\\\素材', 'folder_ok': True, 'when': '2026-12-16 11:20', 'has_act': True}]"
     },
     {
       "name": "归档带动作缓存",
       "ok": true,
-      "detail": "[{'file': '撤销测试剧_20261215-162623.json', 'name': '撤销测试剧', 'episodes': 1, 'folder': 'C:\\\\Users\\\\ADMINI~1\\\\AppData\\\\Local\\\\Temp\\\\dc_undo_46uimc07\\\\素材', 'folder_ok': True, 'when': '2026-12-15 16:26', 'has_act': True}]"
+      "detail": "[{'file': '撤销测试剧_20261216-112051.json', 'name': '撤销测试剧', 'episodes': 1, 'folder': 'C:\\\\Users\\\\ADMINI~1\\\\AppData\\\\Local\\\\Temp\\\\dc_undo_z6s4pl18\\\\素材', 'folder_ok': True, 'when': '2026-12-16 11:20', 'has_act': True}]"
     },
     {
       "name": "素材目录状态如实标记",
       "ok": true,
-      "detail": "[{'file': '撤销测试剧_20261215-162623.json', 'name': '撤销测试剧', 'episodes': 1, 'folder': 'C:\\\\Users\\\\ADMINI~1\\\\AppData\\\\Local\\\\Temp\\\\dc_undo_46uimc07\\\\素材', 'folder_ok': True, 'when': '2026-12-15 16:26', 'has_act': True}]"
+      "detail": "[{'file': '撤销测试剧_20261216-112051.json', 'name': '撤销测试剧', 'episodes': 1, 'folder': 'C:\\\\Users\\\\ADMINI~1\\\\AppData\\\\Local\\\\Temp\\\\dc_undo_z6s4pl18\\\\素材', 'folder_ok': True, 'when': '2026-12-16 11:20', 'has_act': True}]"
     },
     {
       "name": "恢复成功",
       "ok": true,
-      "detail": "{'ok': True, 'name': '撤销测试剧', 'path': 'C:\\\\Users\\\\ADMINI~1\\\\AppData\\\\Local\\\\Temp\\\\dc_undo_46uimc07\\\\projects\\\\撤销测试剧.json', 'act_restored': True, 'folder_ok': True}"
+      "detail": "{'ok': True, 'name': '撤销测试剧', 'path': 'C:\\\\Users\\\\ADMINI~1\\\\AppData\\\\Local\\\\Temp\\\\dc_undo_z6s4pl18\\\\projects\\\\撤销测试剧.json', 'act_restored': True, 'folder_ok': True}"
     },
     {
       "name": "项目存档回来了",
@@ -41,7 +41,7 @@
     {
       "name": "动作缓存一起回来（秒级撤销）",
       "ok": true,
-      "detail": "{'ok': True, 'name': '撤销测试剧', 'path': 'C:\\\\Users\\\\ADMINI~1\\\\AppData\\\\Local\\\\Temp\\\\dc_undo_46uimc07\\\\projects\\\\撤销测试剧.json', 'act_restored': True, 'folder_ok': True}"
+      "detail": "{'ok': True, 'name': '撤销测试剧', 'path': 'C:\\\\Users\\\\ADMINI~1\\\\AppData\\\\Local\\\\Temp\\\\dc_undo_z6s4pl18\\\\projects\\\\撤销测试剧.json', 'act_restored': True, 'folder_ok': True}"
     },
     {
       "name": "同名项目已存在时拒绝覆盖",
@@ -61,12 +61,12 @@
     {
       "name": "列表接口可用",
       "ok": true,
-      "detail": "{'ok': True, 'items': [{'file': '撤销测试剧_20261215-162623.json', 'name': '撤销测试剧', 'episodes': 1, 'folder': 'C:\\\\Users\\\\ADMINI~1\\\\AppData\\\\Local\\\\Temp\\\\dc_undo_46uimc07\\\\素材', 'folder_ok': True, 'when': '2026-12-15 16:26', 'has_act': True}]}"
+      "detail": "{'ok': True, 'items': [{'file': '撤销测试剧_20261216-112051.json', 'name': '撤销测试剧', 'episodes': 1, 'folder': 'C:\\\\Users\\\\ADMINI~1\\\\AppData\\\\Local\\\\Temp\\\\dc_undo_z6s4pl18\\\\素材', 'folder_ok': True, 'when': '2026-12-16 11:20', 'has_act': True}]}"
     },
     {
       "name": "恢复接口可用",
       "ok": true,
-      "detail": "{'ok': True, 'name': '撤销测试剧', 'path': 'C:\\\\Users\\\\ADMINI~1\\\\AppData\\\\Local\\\\Temp\\\\dc_undo_46uimc07\\\\projects\\\\撤销测试剧.json', 'act_restored': True, 'folder_ok': True}"
+      "detail": "{'ok': True, 'name': '撤销测试剧', 'path': 'C:\\\\Users\\\\ADMINI~1\\\\AppData\\\\Local\\\\Temp\\\\dc_undo_z6s4pl18\\\\projects\\\\撤销测试剧.json', 'act_restored': True, 'folder_ok': True}"
     },
     {
       "name": "恢复后墓碑被撤销",
