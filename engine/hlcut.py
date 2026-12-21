@@ -22,6 +22,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from . import analyze as az
 from . import project as proj_mod
+from . import rhythm as rhythm_mod
 from . import tailcard
 
 MIN_SEG = 2.5          # 单段最短，太短一闪而过
@@ -32,6 +33,7 @@ TAIL_WORKERS = 4       # 尾帧检测并发（每段一次轻量抽帧）
 MAX_SIZE_MB = 400.0    # 导出文件硬上限
 AUDIO_KBPS = 96        # 集锦统一音频码率
 MIN_VIDEO_KBPS = 300   # 再低就没法看了，低于此值直接判目标不可达
+MAX_TARGET = 1200.0    # 目标时长上限：20 分钟（原 15 分钟）
 
 
 def _clamp(v: float, lo: float, hi: float) -> float:
@@ -71,36 +73,71 @@ def _seg_from_c(proj: dict, c: dict) -> dict | None:
         "score": round(float(c.get("score") or 0.0), 2),
         "kind": "highlight", "hits": list(c.get("hits") or [])[:6],
         "tail_trim": 0.0, "tail_by": "none",
+        # ── 叙事节奏编排所需：类型 + 强度信号（旧模式忽略，不影响渲染）──
+        "ep_lo": round(ep_lo, 3), "ep_hi": round(ep_hi, 3),
+        "primary_type": str(c.get("primary_type") or ""),
+        "primary_label": str(c.get("primary_label") or ""),
+        "subtype": str(c.get("subtype") or ""),
+        "_burst": float(c.get("_burst") or c.get("act") or 0.0),
+        "_a": float(c.get("_a") or 0.0),
+        "_emo": float(c.get("_emo") or 0.0),
+        "_confront": float(c.get("_confront") or 0.0),
+        "_susp_ctx": float(c.get("_susp_ctx") or c.get("susp") or 0.0),
+        "_sem": dict(c.get("_sem") or {}),
+        "_peak_t": float(c.get("_peak_t") or g0),
     }
 
 
-def _pool(proj: dict, beats: list[dict], acts: list[dict]) -> list[dict]:
+def _pool(proj: dict, beats: list[dict], acts: list[dict],
+          target: float = 600.0) -> list[dict]:
     """整剧高光候选池：先拿大池，再按集做"不重叠 + 间隔"清洗。
 
     find_highlights 原本是给"开头钩子"用的，默认只取 18-24 条；这里把
     top_k / min_keep 放大到 400，让每集都有足够候选，再自己按集限额。
+    目标时长越长（尤其 20 分钟），放宽每集配额与候选池上限，避免素材提前耗尽。
     """
+    # 目标越长，每集可取的段数越多、间隔越小；10 分钟以内保持原值零回归。
+    scale = max(1.0, float(target or 600.0) / 600.0)
+    per_ep = max(PER_EP, int(round(PER_EP * scale)))
+    gap = max(3.0, GAP / scale)
+    top_k = int(min(1200, max(400, 400 * scale)))
     visual = az.find_visual_highlights(proj, beats, acts or [])
     cands = az.find_highlights(
-        beats, top_k=400, min_keep=400, extra_visual=visual,
+        beats, top_k=top_k, min_keep=top_k, extra_visual=visual,
         visual_reserve=8, type_quota=0, front_eps=0)
     by_ep: dict[int, list[dict]] = {}
     for c in cands:
         by_ep.setdefault(int(c["ep"]), []).append(c)
+    # 拍 ID → 拍，用来给候选标注冲击峰值时刻（开场钩子前 3 秒对齐用）
+    beat_by_id = {int(b["id"]): b for b in beats if b.get("id") is not None}
     out: list[dict] = []
     for ep, lst in by_ep.items():
         lst.sort(key=lambda c: (-float(c.get("score") or 0.0),
                                 float(c.get("g0") or 0.0)))
         picked: list[dict] = []
         for c in lst:
-            if any(_overlap(c, p, GAP) for p in picked):
+            if any(_overlap(c, p, gap) for p in picked):
                 continue
+            # 峰值时刻：候选覆盖的拍里 act/vis 最强那一拍的起点
+            win = [beat_by_id[i] for i in (c.get("beats") or []) if i in beat_by_id]
+            if win:
+                peak = max(win, key=lambda b: (_f(b.get("act")) + 0.5 * _f(b.get("vis"))))
+                c["_peak_t"] = float(peak["g0"])
+            else:
+                c["_peak_t"] = float(c["g0"])
             picked.append(c)
-            if len(picked) >= PER_EP:
+            if len(picked) >= per_ep:
                 break
         out.extend(picked)
     out.sort(key=lambda c: (int(c["ep"]), float(c["g0"])))
     return out
+
+
+def _f(v, default=0.0) -> float:
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return default
 
 
 def _custom_seg(proj: dict, ep_no, start, end) -> tuple[dict | None, str]:
@@ -175,9 +212,14 @@ def build(proj: dict, beats: list[dict], acts: list[dict] | None = None, *,
           target: float = 600.0, end_mode: str = "auto",
           end_key: str = "", end_ep=None, end_start=None, end_end=None,
           tail_mode: str = "auto", tail_fixed: float = 0.5,
-          max_size_mb: float = MAX_SIZE_MB, relax: bool = False) -> dict:
-    """返回 {ok, plan, feedback, end_options, metrics}；plan 可直接送 render。"""
-    target = _clamp(float(target or 600.0), 60.0, 900.0)
+          max_size_mb: float = MAX_SIZE_MB, relax: bool = False,
+          story_mode: str = "off") -> dict:
+    """返回 {ok, plan, feedback, end_options, metrics}；plan 可直接送 render。
+
+    story_mode=on：启用叙事节奏编排（强开场钩子 + 五段式 + 能量波浪 + 类型交替），
+    片段顺序不再是叙事顺序；off（默认）保持旧的按集数时间排序，零回归。
+    """
+    target = _clamp(float(target or 600.0), 60.0, MAX_TARGET)
     tail_mode = tail_mode if tail_mode in ("auto", "fixed", "off") else "auto"
     end_mode = end_mode if end_mode in ("auto", "point", "custom") else "auto"
     if end_mode == "point" and not end_key:
@@ -191,7 +233,7 @@ def build(proj: dict, beats: list[dict], acts: list[dict] | None = None, *,
                     "这部剧还没有识别到台词 / 画面节拍，无法扫描高光。",
                     ["确认字幕已配对，或勾选画面硬字幕识别后重新扫描"])}
 
-    pool = _pool(proj, beats, acts or [])
+    pool = _pool(proj, beats, acts or [], target=target)
     if not pool:
         return {"ok": False, "plan": None, "end_options": [],
                 "feedback": _feedback(
@@ -290,8 +332,10 @@ def build(proj: dict, beats: list[dict], acts: list[dict] | None = None, *,
         return sum(float(s["dur"]) for s in allseg)
 
     # 尾帧裁掉后不够长：从剩下的候选里补，补进来的也要去尾帧
+    # 20 分钟需要的段数约为 10 分钟的两倍，补足次数上限同步放大。
+    guard_max = max(24, int(round(24 * max(1.0, target / 600.0))))
     guard = 0
-    while total_now() < target * 0.95 and guard < 24:
+    while total_now() < target * 0.95 and guard < guard_max:
         guard += 1
         used = {s["_key"] for s in allseg}
         rest = [c for c in cands
@@ -310,6 +354,13 @@ def build(proj: dict, beats: list[dict], acts: list[dict] | None = None, *,
 
     body = sorted(chosen, key=lambda s: (s["ep"], s["g0"]))
     segs = body + ([end_seg] if end_seg else [])
+
+    # 叙事节奏编排（可选）：强开场钩子 + 五段式 + 能量波浪 + 类型交替。
+    # 只在 story_mode=on 时重排；默认 off 保持"按叙事顺序"，老测试与老行为不变。
+    rhythm_info: dict = {"mode": "off"}
+    if story_mode == "on" and segs:
+        segs, rhythm_info = rhythm_mod.arrange(segs, target=target)
+
     for i, s in enumerate(segs):
         s["id"] = i
         s["keep"] = True
@@ -318,6 +369,10 @@ def build(proj: dict, beats: list[dict], acts: list[dict] | None = None, *,
         s.setdefault("fade_out", 0.0)
         s["end_clip"] = bool(end_seg and s is end_seg)
         s.pop("_key", None)
+        # 编排用的内部信号字段不进 plan（rhythm 元数据已单独记录钩子分/段落）
+        for _k in ("ep_lo", "ep_hi", "_peak_t", "_burst", "_a", "_emo",
+                   "_confront", "_susp_ctx", "_sem"):
+            s.pop(_k, None)
 
     estimated = round(sum(s["dur"] for s in segs), 1)
     complete = estimated >= target * 0.95
@@ -382,6 +437,7 @@ def build(proj: dict, beats: list[dict], acts: list[dict] | None = None, *,
         "tail_cuts": tail_cuts, "max_size_mb": round(max_size_mb, 1),
         "bitrate": bit,
         "pool_size": len(pool), "candidate_count": len(cands),
+        "story_mode": story_mode, "rhythm": rhythm_info,
         "coverage": [{"ep": e, "keep": round(sum(s["dur"] for s in segs if s["ep"] == e), 1)}
                      for e in sorted({s["ep"] for s in segs})],
     }

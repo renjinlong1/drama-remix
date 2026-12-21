@@ -3329,6 +3329,7 @@ function hlBody() {
     tail_fixed: 0.5,
     max_size_mb: 400,
     relax: $('#hlRelax').checked,
+    story_mode: $('#hlStory') && $('#hlStory').checked ? 'on' : 'off',
   };
   if (body.end_mode === 'custom') {
     body.end_ep = Number($('#hlEndEp').value) || 0;
@@ -3357,20 +3358,32 @@ function renderHl(r) {
     return;
   }
   const bit = p.bitrate || {};
-  mt.hidden = false;
-  mt.innerHTML = [
+  const rhythm = p.rhythm || {};
+  const metricRows = [
     ['片段', p.clip_count + ' 段'],
     ['时长', fmt(p.estimated) + ' / ' + fmt(p.target)],
     ['填充', Math.round((p.fill || 0) * 100) + '%'],
     ['尾帧', Number(p.tail_total || 0).toFixed(1) + ' 秒'],
     ['码率', (bit.video_kbps || 0) + ' kbps'],
     ['预计', (bit.estimated_mb || 0) + ' MB'],
-  ].map(([k, v]) => '<i>' + esc(k) + ' <b>' + esc(v) + '</b></i>').join('');
-  list.innerHTML = (p.segments || []).map((s) => {
+  ];
+  if (rhythm.mode === 'story' && rhythm.opener) {
+    const op = rhythm.opener;
+    metricRows.push(['开场钩子', '第' + op.ep + '集 · ' + (op.label || op.type || '强钩子') +
+      ' · ' + Number(op.hook_score || 0).toFixed(1) + '分']);
+    (rhythm.sections || []).forEach((sec) => {
+      metricRows.push([sec.label, sec.clips + ' 段 · ' + fmt(sec.secs)]);
+    });
+  }
+  mt.hidden = false;
+  mt.innerHTML = metricRows.map(([k, v]) => '<i>' + esc(k) + ' <b>' + esc(v) + '</b></i>').join('');
+  const hookSec = rhythm.mode === 'story' && rhythm.opener ? 0 : -1;
+  list.innerHTML = (p.segments || []).map((s, idx) => {
     const tail = s.tail_trim ? ' · 尾帧 -' + Number(s.tail_trim).toFixed(1) + 's' : '';
+    const tag = idx === hookSec ? ' · 开场钩子' : (s.end_clip ? ' · 结尾' : '');
     return '<div class="hlitem"><b>第' + s.ep + '集</b><span>' +
       fmt(s.start) + '–' + fmt(s.end) + ' · ' + Number(s.dur).toFixed(1) + 's' + tail +
-      (s.end_clip ? ' · 结尾' : '') + '</span>' +
+      tag + '</span>' +
       '<span class="sp">' + esc(String(s.text || '').slice(0, 34)) + '</span></div>';
   }).join('');
   const sel = $('#hlEndKey');

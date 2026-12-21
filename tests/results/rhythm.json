@@ -1,0 +1,95 @@
+{
+  "checks": [
+    {
+      "name": "强钩子分高于弱钩子",
+      "ok": true,
+      "detail": "5.89 vs 0.20"
+    },
+    {
+      "name": "20 分钟方案可用",
+      "ok": true,
+      "detail": "{'ok': True, 'level': 'success', 'title': '高光方案已生成', 'msg': '共 84 段 / 1184 秒，目标 1200 秒；视频码率 2623 kbps，预计 393 MB（上限 400 MB）。', 'hints': []}"
+    },
+    {
+      "name": "目标为 1200 秒",
+      "ok": true,
+      "detail": "1200.0"
+    },
+    {
+      "name": "时长贴近 20 分钟",
+      "ok": true,
+      "detail": "1184.4"
+    },
+    {
+      "name": "story 模式已记录",
+      "ok": true,
+      "detail": "story"
+    },
+    {
+      "name": "有开场钩子信息",
+      "ok": true,
+      "detail": "{'ep': 1, 'start': 266.0, 'dur': 14.1, 'hook_score': 1.697, 'type': 'performance', 'label': '戏点张力', 'text': '你给我滚出去！退婚！ 你给我滚出去！退婚！'}"
+    },
+    {
+      "name": "有五段式布局",
+      "ok": true,
+      "detail": "['setup', 'rise', 'climax', 'settle']"
+    },
+    {
+      "name": "段落时长之和≈主体",
+      "ok": true,
+      "detail": "[{'key': 'setup', 'label': '悬念铺垫', 'clips': 13, 'secs': 183.3, 'from': 0}, {'key': 'rise', 'label': '冲突升级', 'clips': 33, 'secs': 465.3, 'from': 183.3}, {'key': 'climax', 'label': '情感高潮', 'clips': 30, 'secs': 423.0, 'from': 648.6}, {'key': 'settle', 'label': '张力回落', 'clips': 7, 'secs': 98.7, 'from': 1071.6}]"
+    },
+    {
+      "name": "片段数充足",
+      "ok": true,
+      "detail": "84"
+    },
+    {
+      "name": "每段时长合法",
+      "ok": true,
+      "detail": "[14.1, 14.1, 14.1, 14.1, 14.1]"
+    },
+    {
+      "name": "同集不重叠",
+      "ok": true,
+      "detail": "84"
+    },
+    {
+      "name": "开场段带类型标签",
+      "ok": true,
+      "detail": "戏点张力"
+    },
+    {
+      "name": "非叙事顺序（钩子优先）",
+      "ok": true,
+      "detail": "[(1, 266.0), (1, 28.5), (5, 266.0), (1, 218.5), (4, 266.0), (2, 28.5)]"
+    },
+    {
+      "name": "默认模式仍叙事顺序",
+      "ok": true,
+      "detail": "[(1, 76.0), (1, 266.0), (2, 76.0)]"
+    },
+    {
+      "name": "默认模式无 rhythm 编排",
+      "ok": true,
+      "detail": "{'mode': 'off'}"
+    },
+    {
+      "name": "接口支持 story_mode=on",
+      "ok": true,
+      "detail": "{'ok': True, 'level': 'success', 'title': '高光方案已生成', 'msg': '共 84 段 / 1184 秒，目标 1200 秒；视频码率 2623 kbps，预计 393 MB（上限 400 MB）。', 'hints': []}"
+    },
+    {
+      "name": "接口返回 20 分钟目标",
+      "ok": true,
+      "detail": "1200.0"
+    },
+    {
+      "name": "接口越界仍 400",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "failed": 0
+}

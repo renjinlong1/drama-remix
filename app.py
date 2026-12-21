@@ -1472,8 +1472,8 @@ def highlight_plan(body: dict = Body(...)):
         target = float(body.get("target", 600))
     except (TypeError, ValueError):
         target = 600.0
-    if target < 60 or target > 900:
-        raise HTTPException(400, "高光目标时长请填 1-15 分钟")
+    if target < 60 or target > hlcut.MAX_TARGET:
+        raise HTTPException(400, f"高光目标时长请填 1-{int(hlcut.MAX_TARGET / 60)} 分钟")
     try:
         r = hlcut.build(
             p, a["beats"], p.get("acts") or [],
@@ -1485,7 +1485,8 @@ def highlight_plan(body: dict = Body(...)):
             tail_mode=str(body.get("tail_mode") or "auto"),
             tail_fixed=float(body.get("tail_fixed", 0.5) or 0.5),
             max_size_mb=float(body.get("max_size_mb", 400) or 400),
-            relax=bool(body.get("relax", False)))
+            relax=bool(body.get("relax", False)),
+            story_mode=str(body.get("story_mode") or "off"))
     except (TypeError, ValueError) as e:
         raise HTTPException(400, f"高光方案参数不对：{e}") from None
     except RuntimeError as e:
