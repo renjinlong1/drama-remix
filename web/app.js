@@ -3244,7 +3244,7 @@ $('#target').oninput = (e) => {
   $('#tgVal').textContent = (S.target / 60).toFixed(1) + ' 分钟';
 };
 $('#target').onchange = () => makePlan();
-// 快捷档位：拖到 15 分钟不再是"只有滑块能到"，一排按钮直接把上限摆出来
+// 快捷档位：拖到 25 分钟不再是"只有滑块能到"，一排按钮直接把上限摆出来
 $$('[data-tgmin]').forEach((b) => {
   b.onclick = () => {
     $('#target').value = b.dataset.tgmin;

@@ -877,9 +877,9 @@ def make_plan(body: dict = Body(...)):
         raise HTTPException(400, NO_SUB_MSG)
     target = _to_num(body.get("target", 360))
     if target is None:
-        raise HTTPException(400, "目标时长请填 1-15 分钟")
-    if target < 60 or target > 900:
-        raise HTTPException(400, "目标时长请填 1-15 分钟")
+        raise HTTPException(400, "目标时长请填 1-25 分钟")
+    if target < 60 or target > 1500:
+        raise HTTPException(400, "目标时长请填 1-25 分钟")
     hook = body.get("hook")
     end_hook = body.get("end_hook")
     tm, tf = _to_tail(body)
@@ -917,9 +917,9 @@ def plan_ends(body: dict = Body(...)):
         raise HTTPException(400, NO_SUB_MSG)
     target = _to_num(body.get("target", 360))
     if target is None:
-        raise HTTPException(400, "目标时长请填 1-15 分钟")
-    if target < 60 or target > 900:
-        raise HTTPException(400, "目标时长请填 1-15 分钟")
+        raise HTTPException(400, "目标时长请填 1-25 分钟")
+    if target < 60 or target > 1500:
+        raise HTTPException(400, "目标时长请填 1-25 分钟")
     try:
         tm, tf = _to_tail(body)
         md, extra, _strict = _plan_budget(body)
@@ -1593,9 +1593,9 @@ def batch(body: dict = Body(...)):
         raise HTTPException(400, "先在高光钩子候选里用 ×N 选出要批量产出的开头")
     target = _to_num(body.get("target", 360))
     if target is None:
-        raise HTTPException(400, "目标时长请填 1-15 分钟")
-    if target < 60 or target > 900:
-        raise HTTPException(400, "目标时长请填 1-15 分钟")
+        raise HTTPException(400, "目标时长请填 1-25 分钟")
+    if target < 60 or target > 1500:
+        raise HTTPException(400, "目标时长请填 1-25 分钟")
     end_hook = body.get("end_hook")
     jitter = min(0.5, max(0.0, _to_num(body.get("jitter"), 0.12)))
     end_mode = str(body.get("end_mode") or "auto")
