@@ -1,0 +1,196 @@
+{
+ "checks": [
+  {
+   "name": "首页 HTML 200",
+   "ok": true,
+   "detail": "status=200"
+  },
+  {
+   "name": "前端脚本 200",
+   "ok": true,
+   "detail": "status=200"
+  },
+  {
+   "name": "GET state 200",
+   "ok": true,
+   "detail": "status=200 r={'ok': True, 'enabled': False, 'config': None, 'feedback': {'entries': 0, 'good': 0, 'bad': 0, 'version': 'feedback-v1', 'file': 'C:\\\\Users\\\\ADMINI~1\\\\AppData\\\\Local\\\\Temp\\\\dc_api_http_odg8uf2s\\\\hookfeedback\\\\samples.json'}, 'report': {}, 'pipeline_meta': None}"
+  },
+  {
+   "name": "默认关闭",
+   "ok": true,
+   "detail": "False"
+  },
+  {
+   "name": "state 带 report 索引",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "state 带反馈统计",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "POST 勾选 200",
+   "ok": true,
+   "detail": "status=200 r={'ok': True, 'enabled': True, 'config': {'enabled': True}, 'msg': '已保存，重新识别钩子时生效'}"
+  },
+  {
+   "name": "config 回传 enabled",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "勾选后 state 回读为开",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "POST 取消勾选 200",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "取消后 state 回读为关",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "开关写入项目存档",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "脏 ep 回 400",
+   "ok": true,
+   "detail": "status=400 r={'detail': 'ep / g0 必须是数字'}"
+  },
+  {
+   "name": "标记「好」200",
+   "ok": true,
+   "detail": "status=200 r={'ok': True, 'sample': {'key': '3@42.4', 'verdict': 'good', 'reason': '开头钩子', 'text': '', 'version': 'feedback-v1', 'ts': '2026-12-22 10:53:15'}, 'stats': {'entries': 1, 'good': 1, 'bad': 0, 'version': 'feedback-v1', 'file': 'C:\\\\Users\\\\ADMINI~1\\\\AppData\\\\Local\\\\Temp\\\\dc_api_http_odg8uf2s\\\\hookfeedback\\\\samples.json'}, 'msg': '样本已登记，重新识别后强制裁决生效'}"
+  },
+  {
+   "name": "key 与 hook_key 对齐",
+   "ok": true,
+   "detail": "got=3@42.4 expect=3@42.4"
+  },
+  {
+   "name": "state 统计出现样本",
+   "ok": true,
+   "detail": "{'entries': 1, 'good': 1, 'bad': 0, 'version': 'feedback-v1', 'file': 'C:\\\\Users\\\\ADMINI~1\\\\AppData\\\\Local\\\\Temp\\\\dc_api_http_odg8uf2s\\\\hookfeedback\\\\samples.json'}"
+  },
+  {
+   "name": "A/B 报告 200",
+   "ok": true,
+   "detail": "status=200 r={'ok': True, 'stats': {'entries': 1, 'good': 1, 'bad': 0, 'version': 'feedback-v1', 'file': 'C:\\\\Users\\\\ADMINI~1\\\\AppData\\\\Local\\\\Temp\\\\dc_api_http_odg8uf2s\\\\hookfeedback\\\\samples.json'}, 'pipeline': {}, 'good_samples': 1, 'bad_samples': 0, 'note': '样本命中情况见重新识别后的 pipeline.review 统计'}"
+  },
+  {
+   "name": "同 key 改判「坏」覆盖",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "非法 verdict 回 400",
+   "ok": true,
+   "detail": "status=400"
+  },
+  {
+   "name": "再点一次取消标记 200",
+   "ok": true,
+   "detail": "status=200 r={'ok': True, 'stats': {'entries': 0, 'good': 0, 'bad': 0, 'version': 'feedback-v1', 'file': 'C:\\\\Users\\\\ADMINI~1\\\\AppData\\\\Local\\\\Temp\\\\dc_api_http_odg8uf2s\\\\hookfeedback\\\\samples.json'}}"
+  },
+  {
+   "name": "取消后统计归零",
+   "ok": true,
+   "detail": "{'entries': 0, 'good': 0, 'bad': 0, 'version': 'feedback-v1', 'file': 'C:\\\\Users\\\\ADMINI~1\\\\AppData\\\\Local\\\\Temp\\\\dc_api_http_odg8uf2s\\\\hookfeedback\\\\samples.json'}"
+  },
+  {
+   "name": "清空样本 200",
+   "ok": true,
+   "detail": "status=200 r={'ok': True, 'removed': 1}"
+  },
+  {
+   "name": "清空后统计归零",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "GET hooksem 200",
+   "ok": true,
+   "detail": "status=200"
+  },
+  {
+   "name": "状态不回传 api_key",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "配置密钥 200",
+   "ok": true,
+   "detail": "status=200 r={'ok': True, 'enabled': True, 'config': {'enabled': True, 'endpoint': 'http://127.0.0.1:9/v1/chat/completions', 'model': 'test-model'}, 'has_key': True, 'msg': '已保存，重新识别钩子时生效'}"
+  },
+  {
+   "name": "返回体不含密钥",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "密钥确实落进项目",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "不带 api_key 的配置不覆盖",
+   "ok": true,
+   "detail": "status=200 r={'ok': True, 'enabled': False, 'config': {'enabled': False, 'endpoint': 'http://127.0.0.1:9/v1/chat/completions', 'model': 'test-model'}, 'has_key': True, 'msg': '已保存，重新识别钩子时生效'}"
+  },
+  {
+   "name": "已存密钥仍在",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "空字符串 api_key 不覆盖（P1 回归）",
+   "ok": true,
+   "detail": "status=200 r={'ok': True, 'enabled': False, 'config': {'enabled': False, 'endpoint': 'http://127.0.0.1:9/v1/chat/completions', 'model': 'test-model'}, 'has_key': True, 'msg': '已保存，重新识别钩子时生效'}"
+  },
+  {
+   "name": "空串后密钥仍为原值",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "非法 weight 回 400",
+   "ok": true,
+   "detail": "status=400 r={'detail': 'weight 必须是数字'}"
+  },
+  {
+   "name": "合法 weight 归一化",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "显式清空密钥",
+   "ok": true,
+   "detail": "status=200 r={'ok': True, 'enabled': False, 'config': {'enabled': False, 'endpoint': 'http://127.0.0.1:9/v1/chat/completions', 'model': 'test-model', 'weight': 3.0}, 'has_key': False, 'msg': '已保存，重新识别钩子时生效'}"
+  },
+  {
+   "name": "清空后状态不回显",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "前端至少引用 5 个三段式路径",
+   "ok": true,
+   "detail": "['/api/hookpipeline', '/api/hookpipeline/config', '/api/hookpipeline/feedback', '/api/hookpipeline/feedback/clear', '/api/hookpipeline/report']"
+  },
+  {
+   "name": "前端路径全部有后端路由",
+   "ok": true,
+   "detail": "[]"
+  }
+ ],
+ "total": 38,
+ "failed": 0
+}

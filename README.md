@@ -56,6 +56,8 @@
 runtime\python.exe tests\test_scan_phases.py
 runtime\python.exe tests\test_pipeline.py
 runtime\python.exe tests\test_hwaccel.py
+runtime\python.exe tests\test_api_http.py
+runtime\python.exe tests\test_hooksem_endpoint.py
 runtime\python.exe tests\prof_scan.py
 ```
 

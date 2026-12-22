@@ -209,7 +209,9 @@ def make_judge(cfg) -> Judge:
             "temperature": 0.2,
             "messages": [
                 {"role": "system", "content": _SYSTEM_PROMPT},
-                {"role": "user", "content": _USER_TEMPLATE.format(lines=numbered)},
+                # 模板里含 JSON 示例花括号，不能用 str.format（会把 {"score"} 当占位符
+                # 抛 KeyError，异常被上层吞掉后表现为「配了端点却永远降级」）
+                {"role": "user", "content": _USER_TEMPLATE.replace("{lines}", numbered)},
             ],
         }
         data = json.dumps(body).encode("utf-8")

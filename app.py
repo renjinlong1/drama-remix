@@ -1786,7 +1786,8 @@ def hooksem_config(body: dict = Body(default={})):
     """配置当前项目的语义复判：enabled / endpoint / model / api_key。
 
     只写项目字段 hook_semantic，不主动联网；下次 analyze 时按配置打分，
-    失败自动降级。api_key 为空字符串表示不改动已存的值（前端不回传密钥）。
+    失败自动降级。api_key 为空字符串表示不改动已存的值（前端不回传密钥）；
+    需要清空已存密钥时显式传 clear_key=true。
     """
     with LOCK:
         p = STATE["project"]
@@ -1794,12 +1795,30 @@ def hooksem_config(body: dict = Body(default={})):
             raise HTTPException(400, "尚未加载项目")
         cfg = dict(p.get("hook_semantic") or {})
         for k in ("enabled", "endpoint", "model", "api_key", "weight"):
-            if k in body:
-                cfg[k] = body[k]
+            if k not in body:
+                continue
+            v = body[k]
+            if k == "api_key":
+                # 前端出于安全不回显密钥：空值一律视为「不改动」，绝不覆盖已存值
+                if isinstance(v, str) and v.strip():
+                    cfg[k] = v.strip()
+                continue
+            if k == "enabled":
+                cfg[k] = bool(v)
+            elif k == "weight":
+                try:
+                    cfg[k] = max(0.0, min(float(v), 10.0))
+                except (TypeError, ValueError):
+                    raise HTTPException(400, "weight 必须是数字")
+            else:
+                cfg[k] = str(v or "").strip()
+        if body.get("clear_key"):
+            cfg.pop("api_key", None)
         p["hook_semantic"] = cfg
         projmod.save(p)
     return {"ok": True, "enabled": hooksem.enabled(cfg),
             "config": {k: v for k, v in cfg.items() if k != "api_key"},
+            "has_key": bool(cfg.get("api_key")),
             "msg": "已保存，重新识别钩子时生效"}
 
 

@@ -1,0 +1,91 @@
+{
+ "checks": [
+  {
+   "name": "make_judge 返回数组",
+   "ok": true,
+   "detail": "[{'score': 0.9, 'tags': ['反讽'], 'note': '口是心非'}, {'score': 0.1, 'tags': [], 'note': '寒暄'}]"
+  },
+  {
+   "name": "端点路径正确",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "Bearer 鉴权头",
+   "ok": true,
+   "detail": "Bearer SK-TEST"
+  },
+  {
+   "name": "model 正确",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "system+user 两段提示词",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "台词编号进入 user",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "代码块包裹可解析",
+   "ok": true,
+   "detail": "[{'score': 0.9, 'tags': ['反讽'], 'note': '口是心非'}, {'score': 0.1, 'tags': [], 'note': '寒暄'}]"
+  },
+  {
+   "name": "复判统计 judged=2",
+   "ok": true,
+   "detail": "{'enabled': True, 'judged': 2, 'cached': 0, 'failed': 0}"
+  },
+  {
+   "name": "_sem 写入",
+   "ok": true,
+   "detail": "{'score': 0.9, 'tags': ['反讽'], 'note': '口是心非'}"
+  },
+  {
+   "name": "语义分加成",
+   "ok": true,
+   "detail": "5.9, 4.1"
+  },
+  {
+   "name": "缓存命中不再请求",
+   "ok": true,
+   "detail": "{'enabled': True, 'judged': 0, 'cached': 2, 'failed': 0}"
+  },
+  {
+   "name": "端点 500 记 failed",
+   "ok": true,
+   "detail": "{'enabled': True, 'judged': 0, 'cached': 0, 'failed': 2}"
+  },
+  {
+   "name": "端点 500 分数不变",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "脏返回 记 failed",
+   "ok": true,
+   "detail": "{'enabled': True, 'judged': 0, 'cached': 0, 'failed': 2}"
+  },
+  {
+   "name": "脏返回 分数不变",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "端点不可达降级",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "无端点不抛异常",
+   "ok": true,
+   "detail": "{'enabled': True, 'judged': 0, 'cached': 0, 'failed': 2}"
+  }
+ ],
+ "total": 17,
+ "failed": 0
+}
