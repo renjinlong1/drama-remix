@@ -1,5 +1,5 @@
 {
-  "when": "2026-12-21 17:55:23",
+  "when": "2026-12-22 10:11:03",
   "total": 52,
   "failed": 0,
   "checks": [
@@ -51,7 +51,7 @@
     {
       "name": "存档写入成功",
       "ok": true,
-      "detail": "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\dc_save_xox3f4_h\\守卫测试剧.json"
+      "detail": "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\dc_save_ibiu33xb\\守卫测试剧.json"
     },
     {
       "name": "存档内容完整",
@@ -196,7 +196,7 @@
     {
       "name": "缓存文件已写",
       "ok": true,
-      "detail": "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\dc_cache_0_jydtqs\\data\\act\\缓存剧~ea48cb08.json"
+      "detail": "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\dc_cache__y9lx01c\\data\\act\\缓存剧~4f38c1e3.json"
     },
     {
       "name": "没有残留 .tmp",
@@ -246,7 +246,7 @@
     {
       "name": "删除前留了归档副本",
       "ok": true,
-      "detail": "['归档测试剧_20261221-175522.json']"
+      "detail": "['归档测试剧_20261222-101102.json']"
     },
     {
       "name": "归档内容完整",

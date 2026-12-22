@@ -627,6 +627,25 @@ body.haswarn .grid{height:calc(100vh - 102px)}
   cursor:pointer;opacity:0;transition:.15s}
 .hook:hover .hi-ico{opacity:1}
 .hook .hi-ico:hover{background:#2b3a54;color:#e7eefc}
+/* 三段式误判标记：好/坏，hover 显示，标记后常驻 */
+.hook .fbgood,.hook .fbbad{position:absolute;top:50px;z-index:4;width:18px;height:18px;
+  line-height:17px;text-align:center;font-size:10px;font-style:normal;border-radius:5px;
+  background:rgba(10,14,20,.78);color:#9aa5ba;border:1px solid rgba(255,255,255,.1);
+  cursor:pointer;opacity:0;transition:.15s}
+.hook .fbgood{right:28px}
+.hook .fbbad{right:6px}
+.hook:hover .fbgood,.hook:hover .fbbad{opacity:1}
+.hook .fbgood.on{opacity:1;background:#1e4a35;color:#9fe0b8;border-color:#3f8a5e}
+.hook .fbbad.on{opacity:1;background:#4a2626;color:#f0a8a8;border-color:#8a4343}
+.hook .fbgood:hover{background:#2b6b48;color:#fff}
+.hook .fbbad:hover{background:#6b3030;color:#fff}
+/* 三段式面板 */
+.pipe-box{margin:8px 0 10px;padding:8px 10px;border:1px solid #2a3345;border-radius:8px;background:rgba(20,26,36,.5)}
+.pipe-box .chk{width:100%;margin:0}
+.pipe-stat{font-size:11px;color:var(--mut);margin:6px 0 4px;line-height:1.5}
+.pipe-stat.on{color:#8fd6a4}
+.pipe-acts{display:flex;gap:6px;margin-top:4px}
+.pipe-hint{font-size:10.5px;color:var(--mut);margin-top:6px;line-height:1.5;opacity:.85}
 .hi-sec{margin:12px 0 6px;font-size:12px;color:var(--dim)}
 .hi-row{display:flex;align-items:center;gap:8px;padding:5px 0;font-size:12px;color:#c9d2e2}
 .hi-row .hi-nm{width:66px;flex:none;color:var(--dim)}

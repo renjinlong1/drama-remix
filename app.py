@@ -31,7 +31,7 @@ from engine import audiocache as audiocachemod
 from engine import budget as budmod
 from engine.exportctl import ExportCancelled, ExportCtl
 from engine import autocut as autocutmod
-from engine import ffmpegx, hlcut, hooksem, hwaccel, multimodal as mmmod, naming, ocrsubs, pack
+from engine import ffmpegx, hlcut, hooksem, hookfeedback, hwaccel, multimodal as mmmod, naming, ocrsubs, pack
 from engine import plan as planmod
 from engine import segcache as segcachemod
 from engine import planid as planidmod
@@ -697,6 +697,7 @@ def _proj_payload(p: dict, a: dict) -> dict:
         "highlights": a["highlights"],
         "hook_limit": p.get("hook_limit", 100),
         "hook_meta": a.get("hook_meta") or {},
+        "hook_pipeline": p.get("hook_pipeline"),
         "acts": a.get("acts", 0),
         "pending_acts": vision.pending(p, ROOT),
         "endings": a.get("endings", []),
@@ -1805,6 +1806,85 @@ def hooksem_config(body: dict = Body(default={})):
 @app.post("/api/hooksem/clear")
 def hooksem_clear():
     return {"ok": True, "removed": hooksem.clear_cache()}
+
+
+# ── 三段式钩子识别：高召回 → 观众视角复核 → 误判样本迭代 ─────────────
+@app.get("/api/hookpipeline")
+def hookpipeline_state():
+    """三段式状态：当前项目开关 + 误判样本统计（默认关闭，不影响主流程）。"""
+    with LOCK:
+        p, a = STATE["project"], STATE["analysis"]
+    cfg = (p or {}).get("hook_pipeline") if p else None
+    return {"ok": True, "enabled": bool(cfg) and (
+                not isinstance(cfg, dict) or bool(cfg.get("enabled", True))),
+            "config": cfg, "feedback": hookfeedback.stats(),
+            "report": hookfeedback.index(),
+            "pipeline_meta": ((a or {}).get("hook_meta") or {}).get("pipeline")}
+
+
+@app.post("/api/hookpipeline/config")
+def hookpipeline_config(body: dict = Body(default={})):
+    """配置当前项目的三段式开关：enabled / review 等；保存后重新识别生效。"""
+    with LOCK:
+        p = STATE["project"]
+        if not p:
+            raise HTTPException(400, "尚未加载项目")
+        cfg = dict(p.get("hook_pipeline") or {})
+        for k in ("enabled", "review"):
+            if k in body:
+                cfg[k] = body[k]
+        p["hook_pipeline"] = cfg
+        projmod.save(p)
+    return {"ok": True, "enabled": bool(cfg) and (
+                not isinstance(cfg, dict) or bool(cfg.get("enabled", True))),
+            "config": cfg, "msg": "已保存，重新识别钩子时生效"}
+
+
+@app.post("/api/hookpipeline/feedback")
+def hookpipeline_feedback(body: dict = Body(...)):
+    """登记误判样本：verdict=good（漏抓）/ bad（误判），按 ep+g0 定位。"""
+    try:
+        ep = int(body.get("ep"))
+        g0 = float(body.get("g0"))
+    except (TypeError, ValueError):
+        raise HTTPException(400, "ep / g0 必须是数字")
+    try:
+        item = hookfeedback.add(ep, g0, str(body.get("verdict") or ""),
+                                reason=str(body.get("reason") or ""),
+                                text=str(body.get("text") or ""))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return {"ok": True, "sample": item, "stats": hookfeedback.stats(),
+            "msg": "样本已登记，重新识别后强制裁决生效"}
+
+
+@app.delete("/api/hookpipeline/feedback")
+def hookpipeline_feedback_delete(body: dict = Body(...)):
+    """删除单个误判样本。"""
+    try:
+        ep, g0 = int(body.get("ep")), float(body.get("g0"))
+    except (TypeError, ValueError):
+        raise HTTPException(400, "ep / g0 必须是数字")
+    return {"ok": hookfeedback.remove(ep, g0), "stats": hookfeedback.stats()}
+
+
+@app.post("/api/hookpipeline/feedback/clear")
+def hookpipeline_feedback_clear():
+    return {"ok": True, "removed": hookfeedback.clear()}
+
+
+@app.get("/api/hookpipeline/report")
+def hookpipeline_report():
+    """A/B 报告：以当前样本为准的召回增益与误判率，用于迭代验收。"""
+    with LOCK:
+        a = STATE["analysis"]
+    meta = ((a or {}).get("hook_meta") or {}).get("pipeline") or {}
+    samples = hookfeedback.all_samples()
+    good = {k for k, v in samples.items() if v.get("verdict") == "good"}
+    bad = {k for k, v in samples.items() if v.get("verdict") == "bad"}
+    return {"ok": True, "stats": hookfeedback.stats(), "pipeline": meta,
+            "good_samples": len(good), "bad_samples": len(bad),
+            "note": "样本命中情况见重新识别后的 pipeline.review 统计"}
 
 
 @app.get("/api/job")

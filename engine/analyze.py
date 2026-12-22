@@ -13,6 +13,7 @@ import re
 
 from . import project as proj_mod
 from . import hooksem
+from . import hookrecall, hookreview, hookfeedback
 
 # ── 词库：短剧高频冲突信号 ───────────────────────────────────────────
 LEX = {
@@ -1092,7 +1093,7 @@ def _pct(values: list[float], q: float, default: float) -> float:
 
 
 def classify_candidate(c: dict, *, conflict_words: set, reveal_words: set,
-                       ep_count: int) -> dict:
+                       ep_count: int, thresholds: dict | None = None) -> dict:
     """给一条候选补齐类型、证据、质量与排序字段（原地修改并返回）。
 
     **代理判定声明**：只用现有低层信号（台词命中、画面/声音冲击、情绪词、
@@ -1222,8 +1223,9 @@ def classify_candidate(c: dict, *, conflict_words: set, reveal_words: set,
         "suspense": True, "tension": True, "performance": True,
     }
 
+    thr = thresholds or TYPE_THRESH
     types = [t for t in TYPE_ORDER
-             if gate[t] and strength[t] >= TYPE_THRESH[t]]
+             if gate[t] and strength[t] >= thr.get(t, 1.0)]
     if types:
         # 主类型按「本类强度」取最大，而不是按固定顺序取第一个：
         # 一句既有冲突又有身份的台词，强度高的那个才该是主标签；
@@ -1848,7 +1850,8 @@ def find_highlights(beats: list[dict], top_k: int = 100,
                     exclude_keys: set[str] | None = None,
                     exclude: list[dict] | None = None,
                     allow_old: bool = False,
-                    want_pool: bool = False):
+                    want_pool: bool = False,
+                    wide_out: list | None = None):
     """找出最多 100 个高光开头候选（能挑多少挑多少，铺满全剧）。
 
     一段剧情算不算高光，看三件事：
@@ -2110,6 +2113,10 @@ def find_highlights(beats: list[dict], top_k: int = 100,
         return reps
 
     cands = _cluster_reps(cands)
+    # 三段式①：在配额/去重/沉底之前留一份"宽池"快照，供高召回层复核。
+    # 深拷贝是因为后续 picked 里的字典会被原地 pop/_id 改写。
+    if isinstance(wide_out, list):
+        wide_out.extend([dict(c) for c in cands])
     if exclude_keys:
         cands = [c for c in cands if hook_key(c) not in exclude_keys]
 
@@ -2306,10 +2313,62 @@ def hook_batch(proj: dict, exclude: list[dict] | None = None,
     attach_acts(beats, acts)
     visual = find_visual_highlights(proj, beats, acts)
     sd = proj.get("hook_seed") if seed is None else seed
-    return find_highlights(beats, top_k=lim, min_keep=mk, seed=sd, proj=proj,
-                           extra_visual=visual, exclude=exclude,
-                           exclude_keys=exclude_keys, allow_old=allow_old,
-                           want_pool=True)   # 语义复判状态经候选 _sem 字段携带
+    # 三段式：与 analyze() 同一开关，让换批/改上限重算也走同一口径
+    pcfg = proj.get("hook_pipeline")
+    pipeline_on = bool(pcfg) and (not isinstance(pcfg, dict) or bool(pcfg.get("enabled", True)))
+    wide_pool: list[dict] = []
+    hl = find_highlights(beats, top_k=lim, min_keep=mk, seed=sd, proj=proj,
+                         extra_visual=visual, exclude=exclude,
+                         exclude_keys=exclude_keys, allow_old=allow_old,
+                         want_pool=True,
+                         wide_out=(wide_pool if pipeline_on else None))
+    if pipeline_on:
+        hl, _stat = _run_pipeline(proj, hl, wide_pool, beats)
+    return hl
+
+
+def _run_pipeline(proj: dict, hl: list[dict], wide_pool: list[dict],
+                  beats: list[dict]) -> tuple[list[dict], dict]:
+    """三段式可选流水线：高召回 → 观众视角复核 → 误判样本强制裁决。
+
+    只在 proj["hook_pipeline"] 开启时调用；任何异常都吞掉并原样返回 hl，
+    保证可选层绝不影响主流程。返回 (新候选池, 统计)。
+    """
+    cfg = proj.get("hook_pipeline")
+    stat: dict = {"enabled": True, "version": "pipeline-v1",
+                  "recall": {}, "review": {}, "feedback": {}}
+    try:
+        if not hookreview.enabled(cfg) and not isinstance(cfg, dict):
+            return hl, {"enabled": False}
+        ep_count = len({b["ep"] for b in beats}) or 1
+        # ① 高召回：宽池中主池没覆盖的候选
+        r = hookrecall.recall(wide_pool, hl, ep_count)
+        stat["recall"] = {k: r[k] for k in ("wide_count", "main_count", "version")}
+        stat["recall"]["recovered"] = len(r["recovered"])
+        # ③ 误判样本索引（供复核强制裁决）
+        fb = hookfeedback.index()
+        stat["feedback"] = hookfeedback.stats()
+        # ② 复核：对召回候选裁决；good 样本强制 keep、bad 强制 drop
+        if r["recovered"]:
+            rv = hookreview.review(r["recovered"], cfg=(cfg or {}).get("review"),
+                                   feedback=fb)
+            stat["review"] = rv
+            kept = hookreview.filtered(r["recovered"])
+            # 只并入 keep/demote，且重新编号、限制总量不超过主池的一定比例
+            cap = max(1, int(len(hl) * 0.35))
+            extra = kept[:cap]
+            hl = hl + extra
+            hl.sort(key=lambda c: (-float(c.get("score") or 0.0), float(c.get("g0") or 0.0)))
+            for i, c in enumerate(hl):
+                c["id"] = i
+                c["priority"] = i + 1
+        else:
+            stat["review"] = {"enabled": False, "note": "无召回候选"}
+        stat["final_count"] = len(hl)
+    except Exception as e:  # noqa: BLE001 可选层失败绝不影响主流程
+        stat["error"] = str(e)[:120]
+        return hl, stat
+    return hl, stat
 
 
 def analyze(proj: dict, seed: int | None = None,
@@ -2355,13 +2414,20 @@ def analyze(proj: dict, seed: int | None = None,
         for i, h in enumerate(hl):
             h["id"] = i
     sem_stat: dict = {"enabled": False, "judged": 0, "cached": 0, "failed": 0}
+    pipeline_stat: dict = {"enabled": False}
+    pcfg = proj.get("hook_pipeline")
+    pipeline_on = bool(pcfg) and (not isinstance(pcfg, dict) or bool(pcfg.get("enabled", True)))
+    wide_pool: list[dict] = []
     if not hl:
         shown = set(proj.get("hook_shown") or [])
         current = set(proj.get("hook_current") or [])
         hl = find_highlights(beats, top_k=lim, min_keep=lim, seed=sd, proj=proj,
                              extra_visual=visual, exclude=exclude,
                              exclude_keys=(shown - current) if not exclude else None,
-                             sem_stat_out=sem_stat)
+                             sem_stat_out=sem_stat,
+                             wide_out=(wide_pool if pipeline_on else None))
+        if pipeline_on:
+            hl, pipeline_stat = _run_pipeline(proj, hl, wide_pool, beats)
     return {
         "beats": beats,
         "highlights": hl,
@@ -2381,6 +2447,8 @@ def analyze(proj: dict, seed: int | None = None,
                             else dict(V5_DYN_WEIGHTS)),
             # 可选语义复判状态（默认关闭，失败降级）
             "semantic": dict(sem_stat),
+            # 三段式流水线状态（默认关闭）：高召回/观众复核/误判样本
+            "pipeline": dict(pipeline_stat),
         },
         "acts": len(acts),
         "visual_cands": len(visual),

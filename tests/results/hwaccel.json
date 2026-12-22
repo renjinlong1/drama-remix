@@ -9,14 +9,14 @@
     "backend": "cuda",
     "capable": true,
     "benchmark": {
-      "hw_ms": 403,
-      "sw_ms": 100,
-      "ratio": 4.037,
+      "hw_ms": 439,
+      "sw_ms": 115,
+      "ratio": 3.8,
       "faster": false,
       "valid": true,
       "loops": 24
     },
-    "advisory": "短样片基准：硬件 403ms / 软件 100ms（慢 304%）。本工具以 CPU 滤镜为主，解码帧要回传内存，抵消了硬件收益；追求速度可切 smart / off",
+    "advisory": "短样片基准：硬件 439ms / 软件 115ms（慢 280%）。本工具以 CPU 滤镜为主，解码帧要回传内存，抵消了硬件收益；追求速度可切 smart / off",
     "compiled": [
       "cuda",
       "dxva2",
@@ -34,12 +34,12 @@
         "name": "cuda",
         "ok": true,
         "reason": "Reinit context to 320x192, pix_fmt: cuda",
-        "ms": 173
+        "ms": 206
       }
     ],
     "reason": "已启用硬件解码：NVIDIA NVDEC / CUDA (cuda)；实解一帧验证通过",
     "sample": "E:\\顺剪\\顺剪工作台_最终版_便携_20261105-0955\\drama-remix\\data\\hwaccel_probe.mp4",
-    "checked_at": 1797847016,
+    "checked_at": 1797905556,
     "override": "auto",
     "degraded": false,
     "failures": 0,

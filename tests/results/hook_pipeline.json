@@ -1,0 +1,105 @@
+{
+  "when": "2026-12-22 10:11:55",
+  "metrics": {
+    "wide": 79,
+    "main": 42,
+    "recovered": 37,
+    "review": {
+      "enabled": true,
+      "judged": 0,
+      "failed": 0,
+      "keep": 1,
+      "demote": 2,
+      "drop": 34,
+      "version": "review-v1"
+    }
+  },
+  "checks": [
+    {
+      "name": "默认关闭三段式",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "三段式开启",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "宽池大于主池",
+      "ok": true,
+      "detail": "wide=79 main=42"
+    },
+    {
+      "name": "有召回候选",
+      "ok": true,
+      "detail": "37"
+    },
+    {
+      "name": "复核有裁决统计",
+      "ok": true,
+      "detail": "{'enabled': True, 'judged': 0, 'failed': 0, 'keep': 1, 'demote': 2, 'drop': 34, 'version': 'review-v1'}"
+    },
+    {
+      "name": "开启后标注召回保持 100%",
+      "ok": true,
+      "detail": "17/17"
+    },
+    {
+      "name": "开启后诱饵不误判",
+      "ok": true,
+      "detail": "0"
+    },
+    {
+      "name": "复核三维分齐全",
+      "ok": true,
+      "detail": "{'curiosity': 0.0, 'impact': 0.0, 'info': 0.0, 'total': 0.0, 'source': 'local', 'verdict': 'drop'}"
+    },
+    {
+      "name": "复核裁决合法",
+      "ok": true,
+      "detail": "drop"
+    },
+    {
+      "name": "judge 通路生效",
+      "ok": true,
+      "detail": "{'curiosity': 0.9, 'impact': 0.8, 'info': 0.7, 'total': 0.81, 'source': 'judge', 'verdict': 'keep'}"
+    },
+    {
+      "name": "judge 失败降级到本地代理",
+      "ok": true,
+      "detail": "{'enabled': True, 'judged': 0, 'failed': 1, 'keep': 0, 'demote': 0, 'drop': 1, 'version': 'review-v1'}"
+    },
+    {
+      "name": "反馈 key 与 hook_key 一致",
+      "ok": true,
+      "detail": "1@10.0 vs ['1@10.0']"
+    },
+    {
+      "name": "good 样本强制 keep",
+      "ok": true,
+      "detail": "{'curiosity': 0.0, 'impact': 0.0, 'info': 0.0, 'total': 0.0, 'source': 'local', 'verdict': 'keep', 'forced_by': 'feedback'}"
+    },
+    {
+      "name": "bad 样本强制 drop",
+      "ok": true,
+      "detail": "{'curiosity': 0.0, 'impact': 0.0, 'info': 0.0, 'total': 0.0, 'source': 'local', 'verdict': 'drop', 'forced_by': 'feedback'}"
+    },
+    {
+      "name": "good 样本端到端强制进池",
+      "ok": true,
+      "detail": "25@1455.9"
+    },
+    {
+      "name": "三段式 API 注册",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "A/B 报告结构完整",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "failed": 0
+}

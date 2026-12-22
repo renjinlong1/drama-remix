@@ -1,5 +1,5 @@
 {
-  "when": "2026-12-21 17:58:48",
+  "when": "2026-12-22 10:14:54",
   "n_ep": 4,
   "base": {
     "wall": 98.1,
@@ -7,29 +7,29 @@
     "pct": 1454
   },
   "optimized_serial": {
-    "wall": 47.53,
-    "cpu": 163.3,
-    "pct": 344.0,
+    "wall": 61.24,
+    "cpu": 199.77,
+    "pct": 326.0,
     "meta": {
       "eps": 4,
       "cues": 138,
-      "secs": 47.6,
+      "secs": 61.1,
       "empty": 0
     }
   },
   "optimized": {
-    "wall": 31.84,
-    "cpu": 153.98,
-    "pct": 484.0,
+    "wall": 36.33,
+    "cpu": 171.53,
+    "pct": 472.0,
     "meta": {
       "eps": 4,
       "cues": 138,
-      "secs": 77.0,
+      "secs": 88.6,
       "empty": 0
     }
   },
-  "speedup": 3.08,
-  "cpu_reduction_pct": 67,
+  "speedup": 2.7,
+  "cpu_reduction_pct": 68,
   "checks": [
     {
       "name": "并发结果与串行结果逐条一致（start/end/text）",
@@ -37,14 +37,14 @@
       "detail": "138 vs 138"
     },
     {
-      "name": "墙钟提速 ≥50%（实测 68%）",
+      "name": "墙钟提速 ≥50%（实测 63%）",
       "ok": true,
-      "detail": "98.1s → 31.84s"
+      "detail": "98.1s → 36.33s"
     },
     {
-      "name": "CPU 占用强度下降 ≥50%（实测 67%）",
+      "name": "CPU 占用强度下降 ≥50%（实测 68%）",
       "ok": true,
-      "detail": "1454% → 484.0%"
+      "detail": "1454% → 472.0%"
     },
     {
       "name": "优化版两次结果一致",

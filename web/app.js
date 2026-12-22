@@ -32,6 +32,8 @@ const S = {
   batchAlloc: 'total', batchTotal: 20, outdir: '', outShown: '', nameTpl: '',
   scanPending: false,
   hookMeta: {}, hookLimit: 100,
+  hookFeedback: {},          // 误判样本索引：hkId -> good/bad
+  pipeOn: false, pipeStat: null,
   auto: { deep: false, plan: null, topics: [], stats: null },
   hl: { plan: null, target: 600, endMode: 'auto', endKey: '', tail: 'auto' },
   target: 360, lead: 1, tailMode: 'auto', tailFixed: 2, efVideoDur: 0, jobTimer: null, saveTimer: null,
@@ -288,6 +290,11 @@ function applyProject(d) {
   S.folder = d.folder || S.folder || '';
   S.beats = d.beats || []; S.highlights = d.highlights || [];
   S.hookMeta = d.hook_meta || {};
+  S.pipeOn = !!(d.hook_pipeline && (d.hook_pipeline.enabled !== false));
+  S.pipeStat = (d.hook_meta || {}).pipeline || null;
+  if ($('#pipeOn')) $('#pipeOn').checked = S.pipeOn;
+  renderPipeStat();
+  loadHookFeedback();
   S.endings = d.endings || [];
   S.plan = null; S.win = new Set(); S.drop = new Set();
   S.hook = null; S.endhook = null; S.batch = {}; S.batchEnd = {}; S.bendCands = {};
@@ -1070,6 +1077,89 @@ function thumbT(h) {
   return Math.min(t, Math.max(0, (e ? e.dur : t) - 0.2));
 }
 
+/* ── 三段式钩子识别：状态 / 误判样本 / 交互 ───────────────── */
+function renderPipeStat() {
+  const el = $('#pipeStat');
+  if (!el) return;
+  if (!S.pipeOn) { el.textContent = '未开启 · 用现有口径'; el.className = 'pipe-stat'; return; }
+  const m = S.pipeStat || {};
+  const rec = m.recall || {}, rv = m.review || {};
+  if (m.enabled === false || !m.recall) { el.textContent = '已开启 · 重新识别后显示统计'; el.className = 'pipe-stat'; return; }
+  el.textContent = '已开启 · 宽池 ' + (rec.wide_count || 0) + ' / 召回 ' + (rec.recovered || 0) +
+    ' · 复核 留' + (rv.keep || 0) + ' 沉' + (rv.demote || 0) + ' 剔' + (rv.drop || 0);
+  el.className = 'pipe-stat on';
+}
+
+async function loadHookFeedback() {
+  try {
+    const r = await api('/api/hookpipeline', undefined, 'GET');
+    const idx = (r && r.feedback) || {};
+    // 后端样本 key 是 "集@秒"，与前端 hkId 对齐
+    S.hookFeedback = {};
+    const samples = (r && r.report) || null;
+    if (samples && typeof samples === 'object') {
+      Object.keys(samples).forEach((k) => {
+        const v = samples[k];
+        S.hookFeedback[k] = (v && v.verdict) || '';
+      });
+    }
+    if (r && r.pipeline_meta) S.pipeStat = r.pipeline_meta;
+    renderPipeStat();
+  } catch (e) { /* 状态读取失败不影响主流程 */ }
+}
+
+async function markHookFeedback(h, verdict) {
+  if (!h || !S.ready) return;
+  const key = String(h.ep) + '@' + Number(h.g0 || 0).toFixed(1);
+  const cur = S.hookFeedback[key];
+  try {
+    if (cur === verdict) {
+      await api('/api/hookpipeline/feedback', { ep: h.ep, g0: h.g0 }, 'DELETE');
+      delete S.hookFeedback[key];
+      toast('已取消「' + (verdict === 'good' ? '漏抓' : '误判') + '」标记');
+    } else {
+      await api('/api/hookpipeline/feedback', {
+        ep: h.ep, g0: h.g0, verdict: verdict,
+        reason: verdict === 'good' ? '用户标记好钩子' : '用户标记误判',
+        text: String(h.text || '').slice(0, 120),
+      });
+      S.hookFeedback[key] = verdict;
+      toast('已标记「' + (verdict === 'good' ? '漏抓' : '误判') + '」，重新识别后生效');
+    }
+    renderHooks();
+  } catch (err) {
+    toast('标记失败：' + ((err && err.message) || err), true);
+  }
+}
+
+async function configPipeline(on) {
+  if (!S.ready) return;
+  try {
+    await api('/api/hookpipeline/config', { enabled: on });
+    S.pipeOn = on;
+    if (!on) { S.pipeStat = null; renderPipeStat(); toast('已关闭三段式识别'); return; }
+    // 开启后按新口径重算这批候选（不换种子、不排除旧场景）
+    const btn = $('#btnShuffleHooks');
+    const old = btn ? btn.textContent : '';
+    if (btn) { btn.disabled = true; btn.textContent = '重算中…'; }
+    try {
+      const r = await api('/api/hooks/reseed', { hook_limit: S.hookLimit, new_seed: false, exclude: [] });
+      const hs = (r && r.highlights) || [];
+      if (hs.length) applyHookBatch(hs);
+      // 重算后拉取最新 pipeline 统计
+      const st = await api('/api/hookpipeline', undefined, 'GET');
+      S.pipeStat = (st && st.pipeline_meta) || null;
+      renderPipeStat();
+      toast('已开启三段式识别，候选已按新口径重算');
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = old; }
+    }
+  } catch (err) {
+    toast('切换失败：' + ((err && err.message) || err), true);
+    if ($('#pipeOn')) $('#pipeOn').checked = S.pipeOn;
+  }
+}
+
 function renderHooks() {
   try {
   renderHookFilter();
@@ -1103,9 +1193,12 @@ function renderHooks() {
     const score = h.manual ? '手动' : h.score.toFixed(0);
     const label = String(h.text || '').slice(0, 56) ||
       (h.visual_only ? '无台词 · 画面钩子' : '');
+    const fbv = (S.hookFeedback || {})[gk] || '';
     return '<div class="' + cls + '" data-i="' + i + '">' +
       '<i class="hdel" title="从候选里删除">✕</i>' +
       '<i class="hi-ico" title="为什么算高光（证据与信号）">?</i>' +
+      '<i class="fbgood' + (fbv === 'good' ? ' on' : '') + '" title="标记漏抓：这条是好钩子，重新识别后强制保留">好</i>' +
+      '<i class="fbbad' + (fbv === 'bad' ? ' on' : '') + '" title="标记误判：这条不该是钩子，重新识别后强制剔除">坏</i>' +
       '<span class="hkind ' + hookKindClass(h) + '">' + esc(kind) + '</span>' +
       (on ? '<i class="hx" title="取消选择这个开头，回到默认开头">取消选择</i>' : '') +
       '<div class="hmv">' +
@@ -1132,6 +1225,13 @@ function renderHooks() {
     el.onclick = (e) => {
       e.stopPropagation();
       openHookInfo(shown[Number(el.parentElement.dataset.i)]);
+    };
+  });
+  $$('#hooks .fbgood, #hooks .fbbad').forEach((el) => {
+    el.onclick = (e) => {
+      e.stopPropagation();
+      const h = shown[Number(el.parentElement.dataset.i)];
+      markHookFeedback(h, el.classList.contains('fbgood') ? 'good' : 'bad');
     };
   });
   $$('#hooks .hmv i').forEach((el) => {
@@ -3574,6 +3674,28 @@ $('#hookLimit').onchange = async (e) => {
     btn.disabled = false;
     btn.textContent = old;
   }
+};
+/* 三段式开关 / 样本管理 */
+if ($('#pipeOn')) $('#pipeOn').onchange = (e) => configPipeline(e.target.checked);
+if ($('#pipeClearFb')) $('#pipeClearFb').onclick = async () => {
+  if (!confirm('清空所有误判样本？清空后候选回到自动裁决。')) return;
+  try {
+    await api('/api/hookpipeline/feedback/clear', {});
+    S.hookFeedback = {};
+    renderHooks();
+    toast('误判样本已清空，重新识别后生效');
+  } catch (err) { toast('清空失败：' + ((err && err.message) || err), true); }
+};
+if ($('#pipeReport')) $('#pipeReport').onclick = async () => {
+  try {
+    const r = await api('/api/hookpipeline/report', undefined, 'GET');
+    const good = (r && r.good_samples) || 0, bad = (r && r.bad_samples) || 0;
+    const meta = S.pipeStat || {};
+    const rv = meta.review || {};
+    alert('误判样本：漏抓 ' + good + ' 条 / 误判 ' + bad + ' 条\n' +
+      '本轮复核：留 ' + (rv.keep || 0) + ' · 沉 ' + (rv.demote || 0) + ' · 剔 ' + (rv.drop || 0) + '\n' +
+      (r && r.note ? r.note : ''));
+  } catch (err) { toast('读取报告失败：' + ((err && err.message) || err), true); }
 };
 $('#btnAddHook').onclick = () => {
   const box = $('#addForm');

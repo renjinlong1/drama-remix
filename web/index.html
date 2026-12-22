@@ -260,6 +260,19 @@
           <input id="hookLimit" class="input num" type="number" min="10" max="100" step="1" value="100">
           <span class="blab">条</span>
         </label>
+        <div class="pipe-box" id="pipeBox">
+          <label class="chk" title="三段式闭环：高召回捞回被挤掉的候选 → 按观众视角复核裁决 → 误判样本回流校正。默认关闭，开启后重新识别生效">
+            <input type="checkbox" id="pipeOn"><span>三段式识别（高召回 → 复核 → 误判迭代）</span>
+          </label>
+          <div class="pipe-stat" id="pipeStat">未开启 · 用现有口径</div>
+          <div class="pipe-acts">
+            <button type="button" class="btn xs ghost" id="pipeReport"
+              title="查看误判样本库与 A/B 报告">误判样本</button>
+            <button type="button" class="btn xs ghost" id="pipeClearFb"
+              title="清空所有误判样本">清空样本</button>
+          </div>
+          <div class="pipe-hint">候选卡上的「好/坏」可标记漏抓与误判，标记后重新识别即强制校正。</div>
+        </div>
         <div class="hookbox" id="hookBox">
           <div class="empty sm">还没设开头钩子</div>
         </div>
