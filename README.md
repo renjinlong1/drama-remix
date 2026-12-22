@@ -58,6 +58,7 @@ runtime\python.exe tests\test_pipeline.py
 runtime\python.exe tests\test_hwaccel.py
 runtime\python.exe tests\test_api_http.py
 runtime\python.exe tests\test_hooksem_endpoint.py
+runtime\python.exe tests\bench_hooksem_live.py --self-check
 runtime\python.exe tests\prof_scan.py
 ```
 
