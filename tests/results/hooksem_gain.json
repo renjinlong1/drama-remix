@@ -1,0 +1,244 @@
+{
+ "when": "2026-12-28 15:47:44",
+ "corpus": {
+  "episodes": 26,
+  "targets": 17,
+  "decoys": 9
+ },
+ "rows": [
+  {
+   "label": "A 规则层基线",
+   "pool": 42,
+   "recall": 17,
+   "recall_total": 17,
+   "recall_rate": 1.0,
+   "decoy_false_positive": 0,
+   "mean_rank": 9.0,
+   "median_rank": 9,
+   "top10": 10,
+   "top20": 19,
+   "semantic": {
+    "enabled": false,
+    "judged": 0,
+    "cached": 0,
+    "failed": 0
+   },
+   "pipeline": {
+    "enabled": false
+   },
+   "elapsed_s": 0.034
+  },
+  {
+   "label": "B +完美语义层(上限)",
+   "pool": 42,
+   "recall": 17,
+   "recall_total": 17,
+   "recall_rate": 1.0,
+   "decoy_false_positive": 0,
+   "mean_rank": 9.0,
+   "median_rank": 9,
+   "top10": 10,
+   "top20": 19,
+   "semantic": {
+    "enabled": true,
+    "judged": 60,
+    "cached": 0,
+    "failed": 0
+   },
+   "pipeline": {
+    "enabled": false
+   },
+   "elapsed_s": 0.039
+  },
+  {
+   "label": "C +三段式(纯规则)",
+   "pool": 45,
+   "recall": 17,
+   "recall_total": 17,
+   "recall_rate": 1.0,
+   "decoy_false_positive": 0,
+   "mean_rank": 11.53,
+   "median_rank": 10,
+   "top10": 9,
+   "top20": 17,
+   "semantic": {
+    "enabled": false,
+    "judged": 0,
+    "cached": 0,
+    "failed": 0
+   },
+   "pipeline": {
+    "enabled": true,
+    "version": "pipeline-v1",
+    "recall": {
+     "wide_count": 79,
+     "main_count": 42,
+     "version": "recall-v1",
+     "recovered": 37
+    },
+    "review": {
+     "enabled": true,
+     "judged": 0,
+     "failed": 0,
+     "keep": 1,
+     "demote": 2,
+     "drop": 34,
+     "version": "review-v1"
+    },
+    "feedback": {
+     "entries": 0,
+     "good": 0,
+     "bad": 0,
+     "version": "feedback-v1",
+     "file": "E:\\顺剪\\顺剪工作台_最终版_便携_20261105-0955\\drama-remix\\data\\hookfeedback\\samples.json"
+    },
+    "final_count": 45
+   },
+   "elapsed_s": 0.03
+  },
+  {
+   "label": "D 语义层+三段式",
+   "pool": 45,
+   "recall": 17,
+   "recall_total": 17,
+   "recall_rate": 1.0,
+   "decoy_false_positive": 0,
+   "mean_rank": 11.47,
+   "median_rank": 10,
+   "top10": 9,
+   "top20": 17,
+   "semantic": {
+    "enabled": true,
+    "judged": 0,
+    "cached": 60,
+    "failed": 0
+   },
+   "pipeline": {
+    "enabled": true,
+    "version": "pipeline-v1",
+    "recall": {
+     "wide_count": 79,
+     "main_count": 42,
+     "version": "recall-v1",
+     "recovered": 37
+    },
+    "review": {
+     "enabled": true,
+     "judged": 0,
+     "failed": 0,
+     "keep": 1,
+     "demote": 2,
+     "drop": 34,
+     "version": "review-v1"
+    },
+    "feedback": {
+     "entries": 0,
+     "good": 0,
+     "bad": 0,
+     "version": "feedback-v1",
+     "file": "E:\\顺剪\\顺剪工作台_最终版_便携_20261105-0955\\drama-remix\\data\\hookfeedback\\samples.json"
+    },
+    "final_count": 45
+   },
+   "elapsed_s": 0.031
+  }
+ ],
+ "limit_rows": [
+  {
+   "hook_limit": 10,
+   "pool": 10
+  },
+  {
+   "hook_limit": 20,
+   "pool": 20
+  },
+  {
+   "hook_limit": 40,
+   "pool": 27
+  },
+  {
+   "hook_limit": 100,
+   "pool": 42
+  }
+ ],
+ "gain_b_vs_a": {
+  "pool_delta": 0,
+  "recall_delta": 0,
+  "decoy_delta": 0,
+  "rank_improvement": 0.0,
+  "top10_delta": 0
+ },
+ "blind": {
+  "A_rules": {
+   "pool": 11,
+   "blind_in_pool": 5,
+   "in_pool_texts": [
+    "你可真厉害啊，我真是谢谢你了。",
+    "王总，茶我给您续上了，您慢慢喝。",
+    "门开了，站在那儿的人……竟然是。",
+    "你走吧，我一点都不在乎。",
+    "How thoughtful of you to remember."
+   ],
+   "mean_rank": 3.4,
+   "carries_sem": 0,
+   "semantic": {
+    "enabled": false,
+    "judged": 0,
+    "cached": 0,
+    "failed": 0
+   }
+  },
+  "B_ai_upper_bound": {
+   "pool": 11,
+   "blind_in_pool": 6,
+   "in_pool_texts": [
+    "你可真厉害啊，我真是谢谢你了。",
+    "王总，茶我给您续上了，您慢慢喝。",
+    "没事，我早就习惯了。",
+    "门开了，站在那儿的人……竟然是。",
+    "你走吧，我一点都不在乎。",
+    "How thoughtful of you to remember."
+   ],
+   "mean_rank": 3.5,
+   "carries_sem": 8,
+   "semantic": {
+    "enabled": true,
+    "judged": 15,
+    "cached": 45,
+    "failed": 0
+   }
+  },
+  "blind_total": 6
+ },
+ "rank_gap": {
+  "max_boost": 1.14,
+  "adjacent_pairs": 41,
+  "rank_range": [
+   2.12,
+   33.11
+  ],
+  "lt_0.6": {
+   "n": 26,
+   "pct": 0.634
+  },
+  "lt_1.14": {
+   "n": 29,
+   "pct": 0.707
+  },
+  "lt_2.0": {
+   "n": 33,
+   "pct": 0.805
+  },
+  "lt_4.0": {
+   "n": 39,
+   "pct": 0.951
+  }
+ },
+ "semantic_stat_b": {
+  "enabled": true,
+  "judged": 60,
+  "cached": 0,
+  "failed": 0
+ },
+ "note": "B 使用按标注完美打分的注入 judge，代表语义层能力理论上界；真实云端模型效果以 bench_hooksem_live.py 评估为准。"
+}
