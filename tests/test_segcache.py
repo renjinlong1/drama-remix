@@ -85,6 +85,43 @@ def main() -> int:
         changed = segcache.make_key(ep, seg(), 720, 1280, "crop", 20, "veryfast", 0, 128)
         ck("素材 mtime 变化 → 换键", changed != base)
 
+        # ── A2 键的版本维度：编码器 / 编码链 / ffmpeg 版本 ──
+        # 注意：上面刚 os.utime 改过素材 mtime，这里必须用当前状态重新取参考键，
+        # 不能再与改前的 base 比较。
+        print("\nA2 缓存键版本维度")
+        ref = segcache.make_key(ep, seg(), 720, 1280, "crop", 20, "veryfast", 0, 128)
+        ck("同状态重复取键稳定",
+           segcache.make_key(ep, seg(), 720, 1280, "crop", 20, "veryfast", 0, 128) == ref)
+        enc_nv = segcache.make_key(ep, seg(), 720, 1280, "crop", 20, "veryfast", 0, 128,
+                                   encoder="h264_nvenc")
+        ck("编码器不同 → 换键", enc_nv != ref)
+        ck("encoder 默认值保持 libx264 口径",
+           segcache.make_key(ep, seg(), 720, 1280, "crop", 20, "veryfast", 0, 128,
+                             encoder="libx264") == ref)
+
+        old_chain = segcache.CHAIN_VERSION
+        segcache.CHAIN_VERSION = "seg-vTEST"
+        try:
+            k_chain = segcache.make_key(ep, seg(), 720, 1280, "crop", 20, "veryfast", 0, 128)
+            ck("CHAIN_VERSION 变化 → 换键", k_chain != ref)
+        finally:
+            segcache.CHAIN_VERSION = old_chain
+        ck("CHAIN_VERSION 恢复后键复原",
+           segcache.make_key(ep, seg(), 720, 1280, "crop", 20, "veryfast", 0, 128) == ref)
+
+        old_ff = segcache._FF_TAG
+        segcache._FF_TAG = "0.0-testbuild"
+        try:
+            k_ff = segcache.make_key(ep, seg(), 720, 1280, "crop", 20, "veryfast", 0, 128)
+            ck("ffmpeg 版本标记变化 → 换键", k_ff != ref)
+        finally:
+            segcache._FF_TAG = old_ff
+        ck("ff 标记恢复后键复原",
+           segcache.make_key(ep, seg(), 720, 1280, "crop", 20, "veryfast", 0, 128) == ref)
+        ff_tag = segcache._ff_tag()
+        ck("ffmpeg 版本标记可探测且非空", isinstance(ff_tag, str) and bool(ff_tag), ff_tag)
+        ck("ffmpeg 版本标记进程内稳定", segcache._ff_tag() == ff_tag)
+
         # ── B 复用等价性（真实编码）─────────────────────────
         print("\nB 复用等价性")
         old_dir, old_max = segcache.CACHE_DIR, segcache.MAX_FILES
@@ -144,16 +181,24 @@ def main() -> int:
         segcache.clear()
         ck("清空后为 0", segcache.stats()["files"] == 0)
         segcache.MAX_FILES = old_max
-        segcache.CACHE_DIR = old_dir
         os.environ["DC_SEG_CACHE"] = "1"
+        # 注意：CACHE_DIR 仍指向临时目录。D 段会真实调用 clear 接口，
+        # 必须在隔离目录上验证，绝不能清掉 projects/_segcache 真实缓存。
 
-        # ── D 接口 ──────────────────────────────────────────
+        # ── D 接口（同样在隔离缓存目录上验证）────────────────
         print("\nD 接口")
+        seed = tmp / "d_seed.mp4"
+        seed.write_bytes(b"d" * 4096)
+        segcache.put("dkey", seed)
         import app as appmod
         st = appmod.segcache_state()
         ck("GET /api/segcache 可用", st.get("ok") and "files" in st)
+        ck("状态接口读到的是隔离缓存", st.get("files", 0) >= 1, str(st.get("files")))
         cl = appmod.segcache_clear()
         ck("POST /api/segcache/clear 可用", cl.get("ok") and "removed" in cl)
+        ck("清理接口只清隔离缓存",
+           cl.get("removed", 0) >= 1 and segcache.stats()["files"] == 0, str(cl))
+        segcache.CACHE_DIR = old_dir
 
     failed = [c for c in CHECKS if not c["ok"]]
     (RESULTS / "segcache.json").write_text(json.dumps(

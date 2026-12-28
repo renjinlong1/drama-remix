@@ -35,7 +35,7 @@ def ck(name, cond, detail=""):
     print(("  OK   " if cond else "  FAIL ") + name + (f"   [{detail}]" if detail and not cond else ""))
 
 
-JS = (ROOT / "web" / "app.js").read_text(encoding="utf-8")
+JS = "\n".join((ROOT / "web" / n).read_text(encoding="utf-8") for n in ("core.js", "app.js"))
 HTML = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
 PY = (ROOT / "app.py").read_text(encoding="utf-8")
 PROJPY = (ROOT / "engine" / "project.py").read_text(encoding="utf-8")
@@ -50,7 +50,9 @@ ck("构建标记已更新", re.search(r"__APP_BUILD__ = '\d{4}-\d{2}-\d{2}\.\d+'
 
 # ── B 任务失败收尾 ───────────────────────────────────────────
 ck("endScan 统一收尾函数存在", "function endScan()" in JS)
-ck("watchJob 结束分支调用 endScan", "clearInterval(S.jobTimer);\n      endScan();" in JS)
+ck("watchJob 结束分支调用 endScan",
+   re.search(r"finished = true;\s*\n\s*clearInterval\(S\.jobTimer\);\s*\n\s*S\.jobTimer = null;\s*\n"
+             r"\s*closeJobStream\(\);\s*\n\s*endScan\(\);", JS) is not None)
 ck("doScan 异常分支调用 endScan", "} catch (e) {\n    endScan();" in JS)
 ck("doScan 成功分支调用 endScan", "watchJob((res) => {\n      endScan();" in JS)
 ck("新建项目时复位扫描按钮", "endScan();            // 重新导入前" in JS)
@@ -130,7 +132,8 @@ old_pair, old_load, old_cached = (subs.pair_subtitles, subs.load_subtitle,
 try:
     fixture = ROOT / "tests" / "fixtures" / "h264_360x640_6s"
     subs.pair_subtitles = lambda videos, files: {}
-    projmod._cached_ocr_srt = lambda name, idx: fixture / "01.mp4"   # 存在即可
+    # B1 后 scan 以 (name, idx, video, video_fps) 四参调用，测试桩用 *a 兼容
+    projmod._cached_ocr_srt = lambda name, idx, *a, **k: fixture / "01.mp4"   # 存在即可
     def boom(_p):
         raise ValueError("坏掉的 srt")
     subs.load_subtitle = boom

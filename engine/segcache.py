@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import re
 import shutil
 import threading
 from pathlib import Path
@@ -29,6 +30,12 @@ MAX_FILES = 600                    # 缓存文件数上限
 _EXT = ".mp4"
 _LOCK = threading.Lock()
 _OPS = [0]                         # 每 N 次写入清理一次
+
+# 编码链版本：切片滤镜 / 封装口径 / 键维度发生不兼容变化时手动 bump，
+# 旧键的缓存一次性不再命中（不主动删文件，交给 LRU / 存储面板清理）。
+CHAIN_VERSION = "seg-v2"
+# ffmpeg 版本标记缓存；None = 尚未探测。探测失败固定为 "unknown"，不反复起进程。
+_FF_TAG: str | None = None
 
 
 def enabled() -> bool:
@@ -46,13 +53,42 @@ def _sig(path: str) -> str:
     return hashlib.sha1(raw.encode("utf-8", "ignore")).hexdigest()[:16]
 
 
+def _ff_tag() -> str:
+    """ffmpeg 版本标记，进键以防换 ffmpeg 后旧片段被误复用。
+
+    优先取 ``ffmpeg version`` 后的完整构建 token（含补丁 / 构建后缀）；
+    取不到再退化为 ``主.次[.补丁]``；任何异常都是 ``unknown``，绝不影响出片。
+    ffmpegx.version() 自身已缓存子进程结果，这里再缓存一层。
+    """
+    global _FF_TAG
+    if _FF_TAG is not None:
+        return _FF_TAG
+    tag = "unknown"
+    try:
+        from . import ffmpegx  # 惰性导入，避免模块加载期循环依赖 / 起子进程
+        line = ffmpegx.version() or ""
+        m = re.search(r"ffmpeg version\s+(\S+)", line)
+        if m:
+            tag = m.group(1)
+        else:
+            m = re.search(r"(\d+)\.(\d+)(?:\.(\d+))?", line)
+            if m:
+                tag = ".".join(g for g in m.groups() if g)
+    except Exception:  # noqa: BLE001  版本探测只是缓存维度，失败必须兜底
+        tag = "unknown"
+    _FF_TAG = tag
+    return tag
+
+
 def make_key(ep: dict, seg: dict, w: int, h: int, fit: str, crf: int,
              preset: str, vbitrate: int, audio_kbps: int,
-             audio_tag: str = "film") -> str:
+             audio_tag: str = "film", encoder: str = "libx264") -> str:
     """片段键。任何影响画面 / 声音的入参都必须进来，否则会串片。
 
     audio_tag：音频口径（film = 源音频最后由整片归一出片；ep:<key> = 按集归一缓存），
     不同口径切出来的音频不一样，必须分键。
+    encoder：视频编码器（当前正式路径固定 libx264；预留 h264_nvenc 等硬编维度，
+    不同编码器产物不得共用缓存键）。
     """
     parts = [
         _sig(ep.get("path") or ""),
@@ -63,6 +99,9 @@ def make_key(ep: dict, seg: dict, w: int, h: int, fit: str, crf: int,
         f"vb{int(vbitrate)}|ab{int(audio_kbps)}",
         f"fi{float(seg.get('fade_in') or 0):.3f}|fo{float(seg.get('fade_out') or 0):.3f}",
         f"an:{audio_tag}",
+        f"enc:{encoder}",
+        f"chain:{CHAIN_VERSION}",
+        f"ff:{_ff_tag()}",
     ]
     return hashlib.sha1("|".join(parts).encode("utf-8", "ignore")).hexdigest()
 

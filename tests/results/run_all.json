@@ -1,0 +1,312 @@
+{
+ "when": "2026-12-28 16:30:42",
+ "total": 38,
+ "passed": 38,
+ "failed": 0,
+ "cases": [
+  {
+   "name": "test_analyze_equiv",
+   "ok": true,
+   "rc": 0,
+   "secs": 0.3,
+   "log": "E:\\顺剪\\顺剪工作台_最终版_便携_20261105-0955\\drama-remix\\tests\\results\\run_all\\test_analyze_equiv.log",
+   "cleaned": []
+  },
+  {
+   "name": "test_api_guards",
+   "ok": true,
+   "rc": 0,
+   "secs": 1.9,
+   "log": "E:\\顺剪\\顺剪工作台_最终版_便携_20261105-0955\\drama-remix\\tests\\results\\run_all\\test_api_guards.log",
+   "cleaned": []
+  },
+  {
+   "name": "test_api_http",
+   "ok": true,
+   "rc": 0,
+   "secs": 1.3,
+   "log": "E:\\顺剪\\顺剪工作台_最终版_便携_20261105-0955\\drama-remix\\tests\\results\\run_all\\test_api_http.log",
+   "cleaned": []
+  },
+  {
+   "name": "test_audiocache",
+   "ok": true,
+   "rc": 0,
+   "secs": 10.6,
+   "log": "E:\\顺剪\\顺剪工作台_最终版_便携_20261105-0955\\drama-remix\\tests\\results\\run_all\\test_audiocache.log",
+   "cleaned": []
+  },
+  {
+   "name": "test_autocut",
+   "ok": true,
+   "rc": 0,
+   "secs": 2.1,
+   "log": "E:\\顺剪\\顺剪工作台_最终版_便携_20261105-0955\\drama-remix\\tests\\results\\run_all\\test_autocut.log",
+   "cleaned": []
+  },
+  {
+   "name": "test_autocut_batch",
+   "ok": true,
+   "rc": 0,
+   "secs": 0.8,
+   "log": "E:\\顺剪\\顺剪工作台_最终版_便携_20261105-0955\\drama-remix\\tests\\results\\run_all\\test_autocut_batch.log",
+   "cleaned": []
+  },
+  {
+   "name": "test_budget",
+   "ok": true,
+   "rc": 0,
+   "secs": 1.2,
+   "log": "E:\\顺剪\\顺剪工作台_最终版_便携_20261105-0955\\drama-remix\\tests\\results\\run_all\\test_budget.log",
+   "cleaned": []
+  },
+  {
+   "name": "test_budget_e2e",
+   "ok": true,
+   "rc": 0,
+   "secs": 7.6,
+   "log": "E:\\顺剪\\顺剪工作台_最终版_便携_20261105-0955\\drama-remix\\tests\\results\\run_all\\test_budget_e2e.log",
+   "cleaned": []
+  },
+  {
+   "name": "test_end_open",
+   "ok": true,
+   "rc": 0,
+   "secs": 0.2,
+   "log": "E:\\顺剪\\顺剪工作台_最终版_便携_20261105-0955\\drama-remix\\tests\\results\\run_all\\test_end_open.log",
+   "cleaned": []
+  },
+  {
+   "name": "test_export_control",
+   "ok": true,
+   "rc": 0,
+   "secs": 15.7,
+   "log": "E:\\顺剪\\顺剪工作台_最终版_便携_20261105-0955\\drama-remix\\tests\\results\\run_all\\test_export_control.log",
+   "cleaned": []
+  },
+  {
+   "name": "test_hlcut",
+   "ok": true,
+   "rc": 0,
+   "secs": 4.5,
+   "log": "E:\\顺剪\\顺剪工作台_最终版_便携_20261105-0955\\drama-remix\\tests\\results\\run_all\\test_hlcut.log",
+   "cleaned": []
+  },
+  {
+   "name": "test_hook_feedback_main",
+   "ok": true,
+   "rc": 0,
+   "secs": 0.5,
+   "log": "E:\\顺剪\\顺剪工作台_最终版_便携_20261105-0955\\drama-remix\\tests\\results\\run_all\\test_hook_feedback_main.log",
+   "cleaned": []
+  },
+  {
+   "name": "test_hook_filler",
+   "ok": true,
+   "rc": 0,
+   "secs": 0.2,
+   "log": "E:\\顺剪\\顺剪工作台_最终版_便携_20261105-0955\\drama-remix\\tests\\results\\run_all\\test_hook_filler.log",
+   "cleaned": []
+  },
+  {
+   "name": "test_hook_limit",
+   "ok": true,
+   "rc": 0,
+   "secs": 1.6,
+   "log": "E:\\顺剪\\顺剪工作台_最终版_便携_20261105-0955\\drama-remix\\tests\\results\\run_all\\test_hook_limit.log",
+   "cleaned": []
+  },
+  {
+   "name": "test_hook_pipeline",
+   "ok": true,
+   "rc": 0,
+   "secs": 0.9,
+   "log": "E:\\顺剪\\顺剪工作台_最终版_便携_20261105-0955\\drama-remix\\tests\\results\\run_all\\test_hook_pipeline.log",
+   "cleaned": []
+  },
+  {
+   "name": "test_hook_pool",
+   "ok": true,
+   "rc": 0,
+   "secs": 0.9,
+   "log": "E:\\顺剪\\顺剪工作台_最终版_便携_20261105-0955\\drama-remix\\tests\\results\\run_all\\test_hook_pool.log",
+   "cleaned": []
+  },
+  {
+   "name": "test_hook_recall",
+   "ok": true,
+   "rc": 0,
+   "secs": 0.2,
+   "log": "E:\\顺剪\\顺剪工作台_最终版_便携_20261105-0955\\drama-remix\\tests\\results\\run_all\\test_hook_recall.log",
+   "cleaned": []
+  },
+  {
+   "name": "test_hook_tension",
+   "ok": true,
+   "rc": 0,
+   "secs": 0.3,
+   "log": "E:\\顺剪\\顺剪工作台_最终版_便携_20261105-0955\\drama-remix\\tests\\results\\run_all\\test_hook_tension.log",
+   "cleaned": []
+  },
+  {
+   "name": "test_hook_v5",
+   "ok": true,
+   "rc": 0,
+   "secs": 0.2,
+   "log": "E:\\顺剪\\顺剪工作台_最终版_便携_20261105-0955\\drama-remix\\tests\\results\\run_all\\test_hook_v5.log",
+   "cleaned": []
+  },
+  {
+   "name": "test_hooks_policy",
+   "ok": true,
+   "rc": 0,
+   "secs": 0.3,
+   "log": "E:\\顺剪\\顺剪工作台_最终版_便携_20261105-0955\\drama-remix\\tests\\results\\run_all\\test_hooks_policy.log",
+   "cleaned": []
+  },
+  {
+   "name": "test_hooksem",
+   "ok": true,
+   "rc": 0,
+   "secs": 0.2,
+   "log": "E:\\顺剪\\顺剪工作台_最终版_便携_20261105-0955\\drama-remix\\tests\\results\\run_all\\test_hooksem.log",
+   "cleaned": []
+  },
+  {
+   "name": "test_hooksem_endpoint",
+   "ok": true,
+   "rc": 0,
+   "secs": 2.8,
+   "log": "E:\\顺剪\\顺剪工作台_最终版_便携_20261105-0955\\drama-remix\\tests\\results\\run_all\\test_hooksem_endpoint.log",
+   "cleaned": []
+  },
+  {
+   "name": "test_hwaccel",
+   "ok": true,
+   "rc": 0,
+   "secs": 36.8,
+   "log": "E:\\顺剪\\顺剪工作台_最终版_便携_20261105-0955\\drama-remix\\tests\\results\\run_all\\test_hwaccel.log",
+   "cleaned": []
+  },
+  {
+   "name": "test_job_queue",
+   "ok": true,
+   "rc": 0,
+   "secs": 1.0,
+   "log": "E:\\顺剪\\顺剪工作台_最终版_便携_20261105-0955\\drama-remix\\tests\\results\\run_all\\test_job_queue.log",
+   "cleaned": []
+  },
+  {
+   "name": "test_multimodal",
+   "ok": true,
+   "rc": 0,
+   "secs": 1.7,
+   "log": "E:\\顺剪\\顺剪工作台_最终版_便携_20261105-0955\\drama-remix\\tests\\results\\run_all\\test_multimodal.log",
+   "cleaned": []
+  },
+  {
+   "name": "test_naming",
+   "ok": true,
+   "rc": 0,
+   "secs": 1.8,
+   "log": "E:\\顺剪\\顺剪工作台_最终版_便携_20261105-0955\\drama-remix\\tests\\results\\run_all\\test_naming.log",
+   "cleaned": []
+  },
+  {
+   "name": "test_ocr_cache_identity",
+   "ok": true,
+   "rc": 0,
+   "secs": 0.5,
+   "log": "E:\\顺剪\\顺剪工作台_最终版_便携_20261105-0955\\drama-remix\\tests\\results\\run_all\\test_ocr_cache_identity.log",
+   "cleaned": []
+  },
+  {
+   "name": "test_ocr_perf",
+   "ok": true,
+   "rc": 0,
+   "secs": 156.5,
+   "log": "E:\\顺剪\\顺剪工作台_最终版_便携_20261105-0955\\drama-remix\\tests\\results\\run_all\\test_ocr_perf.log",
+   "cleaned": []
+  },
+  {
+   "name": "test_pipeline",
+   "ok": true,
+   "rc": 0,
+   "secs": 19.2,
+   "log": "E:\\顺剪\\顺剪工作台_最终版_便携_20261105-0955\\drama-remix\\tests\\results\\run_all\\test_pipeline.log",
+   "cleaned": []
+  },
+  {
+   "name": "test_plan_25min",
+   "ok": true,
+   "rc": 0,
+   "secs": 0.7,
+   "log": "E:\\顺剪\\顺剪工作台_最终版_便携_20261105-0955\\drama-remix\\tests\\results\\run_all\\test_plan_25min.log",
+   "cleaned": []
+  },
+  {
+   "name": "test_planid",
+   "ok": true,
+   "rc": 0,
+   "secs": 0.7,
+   "log": "E:\\顺剪\\顺剪工作台_最终版_便携_20261105-0955\\drama-remix\\tests\\results\\run_all\\test_planid.log",
+   "cleaned": []
+  },
+  {
+   "name": "test_project_undo",
+   "ok": true,
+   "rc": 0,
+   "secs": 0.8,
+   "log": "E:\\顺剪\\顺剪工作台_最终版_便携_20261105-0955\\drama-remix\\tests\\results\\run_all\\test_project_undo.log",
+   "cleaned": []
+  },
+  {
+   "name": "test_rhythm",
+   "ok": true,
+   "rc": 0,
+   "secs": 1.5,
+   "log": "E:\\顺剪\\顺剪工作台_最终版_便携_20261105-0955\\drama-remix\\tests\\results\\run_all\\test_rhythm.log",
+   "cleaned": []
+  },
+  {
+   "name": "test_scan_phases",
+   "ok": true,
+   "rc": 0,
+   "secs": 2.3,
+   "log": "E:\\顺剪\\顺剪工作台_最终版_便携_20261105-0955\\drama-remix\\tests\\results\\run_all\\test_scan_phases.log",
+   "cleaned": []
+  },
+  {
+   "name": "test_segcache",
+   "ok": true,
+   "rc": 0,
+   "secs": 1.5,
+   "log": "E:\\顺剪\\顺剪工作台_最终版_便携_20261105-0955\\drama-remix\\tests\\results\\run_all\\test_segcache.log",
+   "cleaned": []
+  },
+  {
+   "name": "test_tailcard",
+   "ok": true,
+   "rc": 0,
+   "secs": 2.7,
+   "log": "E:\\顺剪\\顺剪工作台_最终版_便携_20261105-0955\\drama-remix\\tests\\results\\run_all\\test_tailcard.log",
+   "cleaned": []
+  },
+  {
+   "name": "test_ui_recovery",
+   "ok": true,
+   "rc": 0,
+   "secs": 1.1,
+   "log": "E:\\顺剪\\顺剪工作台_最终版_便携_20261105-0955\\drama-remix\\tests\\results\\run_all\\test_ui_recovery.log",
+   "cleaned": []
+  },
+  {
+   "name": "test_vision_robust",
+   "ok": true,
+   "rc": 0,
+   "secs": 0.6,
+   "log": "E:\\顺剪\\顺剪工作台_最终版_便携_20261105-0955\\drama-remix\\tests\\results\\run_all\\test_vision_robust.log",
+   "cleaned": []
+  }
+ ]
+}

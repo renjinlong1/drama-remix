@@ -100,7 +100,10 @@ def test_shell():
     ck("首页 HTML 200", st == 200 and isinstance(body, str) and "pipeOn" in body,
        f"status={st}")
     st, body = req("/assets/app.js")
-    ck("前端脚本 200", st == 200 and isinstance(body, str) and "hookpipeline/config" in body,
+    ck("前端主脚本 200", st == 200 and isinstance(body, str) and "hookpipeline/config" in body,
+       f"status={st}")
+    st, body = req("/assets/core.js")
+    ck("前端核心脚本 200", st == 200 and isinstance(body, str) and "watchJob" in body,
        f"status={st}")
 
 
@@ -196,8 +199,9 @@ def test_hooksem_key_guard():
 
 
 def test_frontend_routes():
-    js = (ROOT / "web" / "app.js").read_text(encoding="utf-8")
-    src = (ROOT / "app.py").read_text(encoding="utf-8")
+    js = "\n".join((ROOT / "web" / n).read_text(encoding="utf-8") for n in ("core.js", "app.js"))
+    src = "\n".join(p.read_text(encoding="utf-8")
+                    for p in [ROOT / "app.py", *sorted((ROOT / "routes").glob("*.py"))])
     paths = sorted({p for p in __import__("re").findall(r"(/api/hookpipeline[a-z/]*)", js)})
     ck("前端至少引用 5 个三段式路径", len(paths) >= 5, str(paths))
     missing = [p for p in paths if f'"{p}"' not in src]

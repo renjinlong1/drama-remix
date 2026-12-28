@@ -2327,6 +2327,35 @@ def hook_batch(proj: dict, exclude: list[dict] | None = None,
     return hl
 
 
+def _feedback_gate(hl: list[dict], stat: dict | None = None) -> list[dict]:
+    """主池 / 复用存档批次统一的用户反馈收口。
+
+    没有任何反馈样本时原样返回（不排序、不过滤、不改分），保证旧行为逐键
+    一致；存在样本时应用 good/bad 强制裁决、剔除 drop 候选并重新排序编号。
+    任何异常都降级返回原列表——反馈是可选层，绝不影响识别主流程。
+    """
+    if not hl:
+        return hl
+    try:
+        fb = hookfeedback.index()
+        if not fb:
+            return hl
+        kept, fstat = hookreview.apply_and_filter(hl, fb)
+        if stat is not None:
+            stat["feedback_applied"] = fstat
+        if fstat.get("applied"):
+            kept.sort(key=lambda c: (-float(c.get("score") or 0.0),
+                                     float(c.get("g0") or 0.0)))
+            for i, c in enumerate(kept):
+                c["id"] = i
+                c["priority"] = i + 1
+        return kept
+    except Exception as e:  # noqa: BLE001 可选层失败不影响主流程
+        if stat is not None:
+            stat["feedback_gate_error"] = str(e)[:120]
+        return hl
+
+
 def _run_pipeline(proj: dict, hl: list[dict], wide_pool: list[dict],
                   beats: list[dict]) -> tuple[list[dict], dict]:
     """三段式可选流水线：高召回 → 观众视角复核 → 误判样本强制裁决。
@@ -2364,6 +2393,9 @@ def _run_pipeline(proj: dict, hl: list[dict], wide_pool: list[dict],
                 c["priority"] = i + 1
         else:
             stat["review"] = {"enabled": False, "note": "无召回候选"}
+        # 主池 + 召回候选统一过一次用户反馈收口；对已在 review() 中裁决过的
+        # 召回候选，apply_feedback 依据 forced_by / _feedback_applied 保持幂等。
+        hl = _feedback_gate(hl, stat)
         stat["final_count"] = len(hl)
     except Exception as e:  # noqa: BLE001 可选层失败绝不影响主流程
         stat["error"] = str(e)[:120]
@@ -2428,6 +2460,11 @@ def analyze(proj: dict, seed: int | None = None,
                              wide_out=(wide_pool if pipeline_on else None))
         if pipeline_on:
             hl, pipeline_stat = _run_pipeline(proj, hl, wide_pool, beats)
+    if reusable or not pipeline_on:
+        # 复用存档批次、或未开启三段式流水线时都不会经过 _run_pipeline，
+        # 这里统一补一次用户反馈收口；pipeline 开启的全新计算已在
+        # _run_pipeline() 末尾收口，条件 not pipeline_on 保证不会重复执行。
+        hl = _feedback_gate(hl, pipeline_stat)
     return {
         "beats": beats,
         "highlights": hl,

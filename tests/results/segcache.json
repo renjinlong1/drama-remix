@@ -1,6 +1,6 @@
 {
- "when": "2026-12-22 10:15:24",
- "total": 15,
+ "when": "2026-12-28 16:30:37",
+ "total": 26,
  "failed": 0,
  "checks": [
   {
@@ -15,6 +15,51 @@
   },
   {
    "name": "素材 mtime 变化 → 换键",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "同状态重复取键稳定",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "编码器不同 → 换键",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "encoder 默认值保持 libx264 口径",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "CHAIN_VERSION 变化 → 换键",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "CHAIN_VERSION 恢复后键复原",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "ffmpeg 版本标记变化 → 换键",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "ff 标记恢复后键复原",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "ffmpeg 版本标记可探测且非空",
+   "ok": true,
+   "detail": "6.1.1-essentials_build-www.gyan.dev"
+  },
+  {
+   "name": "ffmpeg 版本标记进程内稳定",
    "ok": true,
    "detail": ""
   },
@@ -74,9 +119,19 @@
    "detail": ""
   },
   {
+   "name": "状态接口读到的是隔离缓存",
+   "ok": true,
+   "detail": "1"
+  },
+  {
    "name": "POST /api/segcache/clear 可用",
    "ok": true,
    "detail": ""
+  },
+  {
+   "name": "清理接口只清隔离缓存",
+   "ok": true,
+   "detail": "{'ok': True, 'removed': 1}"
   }
  ]
 }

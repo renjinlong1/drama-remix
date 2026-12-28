@@ -150,3 +150,61 @@ def review(cands: list[dict], judge=None, cfg=None, feedback=None) -> dict:
 def filtered(cands: list[dict]) -> list[dict]:
     """剔除裁决为 drop 的候选（keep/demote 保留，由排序决定先后）。"""
     return [c for c in cands if (c.get("review") or {}).get("verdict") != "drop"]
+
+
+# 用户显式 good 样本对主池候选的提权幅度，与 _merge() 中 keep 的加分上限同量级
+FEEDBACK_GOOD_BOOST = MAX_WEIGHT
+
+
+def apply_feedback(cands: list[dict], feedback: dict | None) -> dict:
+    """只应用用户 good/bad 样本的强制裁决，不跑三维评分、不改钩子类型。
+
+    与 review() 的区别：review() 会重算本地/LLM 观众分并按分数改 score，
+    适合召回小池；全量主池直接调 review() 会整体扰动既有排序。这里只做
+    反馈收口，保证「无反馈时候选对象零改动」。
+
+    幂等：同一次流水线里 review() 已对召回候选按 feedback 加过分（候选带
+    review.forced_by == "feedback"），本函数不会对其重复加分。
+
+    返回 {"applied","good","bad"}。
+    """
+    stat = {"applied": 0, "good": 0, "bad": 0}
+    if not cands or not feedback:
+        return stat
+    for c in cands:
+        try:
+            key = az.hook_key(c)
+        except Exception:  # noqa: BLE001 脏候选不应中断整池收口
+            continue
+        fb = feedback.get(key)
+        if not isinstance(fb, dict):
+            continue
+        verdict = fb.get("verdict")
+        if verdict not in ("good", "bad"):
+            continue
+        stat["applied"] += 1
+        c["_feedback"] = fb
+        rv = dict(c.get("review") or {})
+        already_forced = rv.get("forced_by") == "feedback" or bool(c.get("_feedback_applied"))
+        rv["forced_by"] = "feedback"
+        if verdict == "bad":
+            rv["verdict"] = "drop"
+            c["review"] = rv
+            c["_feedback_applied"] = True
+            stat["bad"] += 1
+        else:
+            rv["verdict"] = "keep"
+            c["review"] = rv
+            if not already_forced:
+                c["score"] = round(float(c.get("score") or 0.0) + FEEDBACK_GOOD_BOOST, 2)
+            c["_feedback_applied"] = True
+            stat["good"] += 1
+    return stat
+
+
+def apply_and_filter(cands: list[dict], feedback: dict | None) -> tuple[list[dict], dict]:
+    """apply_feedback + 统一剔除 drop 候选。返回 (保留候选, 统计含 dropped)。"""
+    stat = apply_feedback(cands, feedback)
+    kept = [c for c in cands if (c.get("review") or {}).get("verdict") != "drop"]
+    stat["dropped"] = len(cands) - len(kept)
+    return kept, stat

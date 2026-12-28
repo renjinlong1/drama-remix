@@ -1,0 +1,86 @@
+{
+  "checks": [
+    {
+      "name": "无 meta 旧 SRT 兼容命中",
+      "ok": true,
+      "detail": "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\dc_ocr_meta_l8qo_svf\\ocr\\D1\\ep01.srt"
+    },
+    {
+      "name": "meta 版本为当前 OCR_CACHE_VERSION",
+      "ok": true,
+      "detail": "ocr-v1-rapidocr-ppocrv3-band1"
+    },
+    {
+      "name": "meta 记录绝对路径",
+      "ok": true,
+      "detail": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\dc_ocr_meta_l8qo_svf\\media\\D1_ep01.mp4"
+    },
+    {
+      "name": "meta 记录 size/mtime_ns",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "meta 记录 video_fps 与 extra",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "带匹配 meta 严格命中",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "替换同序号视频后严格校验不命中",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "OCR 口径版本不一致不命中",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "损坏 meta 按旧缓存回退命中",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "fps 25.02 在 ±0.05 内容差命中",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "fps 30.0 差异过大不命中",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "scan 复用旧 OCR SRT",
+      "ok": true,
+      "detail": "ocr"
+    },
+    {
+      "name": "scan 命中后自动补写 meta",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "补写 meta 绑定当前视频指纹",
+      "ok": true,
+      "detail": "{'version': 'ocr-v1-rapidocr-ppocrv3-band1', 'path': 'C:\\\\Users\\\\Administrator\\\\AppData\\\\Local\\\\Temp\\\\dc_ocr_meta_l8qo_svf\\\\scanmedia\\\\01.mp4', 'size': 918783, 'mtime_ns': 1798446454208521200, 'video_"
+    },
+    {
+      "name": "再次 scan 严格 meta 仍命中 OCR",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "同名视频被替换后 scan 不再套用旧 OCR 字幕",
+      "ok": true,
+      "detail": "sub_source= cues=0"
+    }
+  ],
+  "passed": 16,
+  "failed": 0
+}

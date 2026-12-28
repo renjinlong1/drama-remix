@@ -1,173 +1,3 @@
-'use strict';
-
-/* 脚本构建标记：排查「按钮在、点了没反应」时先确认浏览器加载的是不是这一版 */
-window.__APP_BUILD__ = '2026-12-08.1';
-
-/* 半新半旧的页面（新 app.js 配旧缓存 HTML，或反过来）会缺元素。
-   以前第一处 $('#缺的').onclick = … 就抛 TypeError，整段脚本当场中断，
-   后面所有绑定（选文件夹 / 导出标题清空 / 扫描并分析 / 最近项目删除）全丢。
-   缺失元素一律返回一个游离 div：属性赋值是安全的空操作，脚本继续跑完。 */
-const _MISSING = new Set();
-const $ = (s) => {
-  const el = document.querySelector(s);
-  if (el) return el;
-  if (!_MISSING.has(s)) {
-    _MISSING.add(s);
-    try { console.warn('[枫的瞬剪] 页面缺少元素：' + s + '（强制刷新一次可恢复完整界面）'); } catch (e) { /* 忽略 */ }
-  }
-  return document.createElement('div');
-};
-const $$ = (s) => Array.from(document.querySelectorAll(s));
-
-const S = {
-  ready: false, name: '', total: 0, eps: [], beats: [], highlights: [],
-  endings: [], endhook: null,
-  plan: null, win: new Set(), drop: new Set(), hook: null,
-  endMode: 'auto', tightness: 0,
-  view: { t0: 0, t1: 1 }, hover: -1, drag: null, moved: 0,
-  logo: '', overlay: '', endframe: '',
-  batch: {}, batchEnd: {}, bendCands: {}, hkHide: new Set(), hkAdd: [], hkFilter: 'all',
-  hkPrefs: { enabled: {}, weight: {} },
-  hkShift: {}, endShift: {},
-  batchAlloc: 'total', batchTotal: 20, outdir: '', outShown: '', nameTpl: '',
-  scanPending: false,
-  hookMeta: {}, hookLimit: 100,
-  hookFeedback: {},          // 误判样本索引：hkId -> good/bad
-  pipeOn: false, pipeStat: null,
-  auto: { deep: false, plan: null, topics: [], stats: null },
-  hl: { plan: null, target: 600, endMode: 'auto', endKey: '', tail: 'auto' },
-  target: 360, lead: 1, tailMode: 'auto', tailFixed: 2, efVideoDur: 0, jobTimer: null, saveTimer: null,
-  exporting: false, paused: false, cancelling: false,
-};
-
-/* ── 基础 ─────────────────────────────────────────── */
-async function api(path, body, method = 'POST') {
-  const opt = { method, headers: {} };
-  if (body !== undefined) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
-  const r = await fetch(path, opt);
-  const t = await r.text();
-  let d = null;
-  try { d = t ? JSON.parse(t) : null; } catch (e) { d = { detail: t }; }
-  if (!r.ok) {
-    const err = new Error((d && d.detail) || ('请求失败 ' + r.status));
-    err.status = r.status;
-    err.code = r.headers.get('X-Drama-Code') || '';
-    throw err;
-  }
-  return d;
-}
-
-/* 后端同一时间只跑一个任务。撞上"有任务在跑"不要静默失败——
-   把当前任务名显示出来，等它结束后自动继续这次请求。 */
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-async function apiStart(path, body, label) {
-  let told = false;
-  for (let i = 0; i < 300; i++) {
-    try { return await api(path, body); }
-    catch (e) {
-      if (!/正在跑/.test(e.message)) throw e;
-      let j = null;
-      try { j = await api('/api/job', undefined, 'GET'); } catch (x) { /* 忽略 */ }
-      const cur = (j && j.msg) || '处理中';
-      $('#pmsg').textContent = (label || '操作') + ' 排队中 · 当前任务：' + cur + '（完成后自动继续）';
-      $('#globalbar').classList.add('on');
-      if (!told) { toast('正在处理：' + cur + '，完成后再' + (label || '继续'), true); told = true; }
-      await sleep(2000);
-    }
-  }
-  throw new Error('任务一直没结束，刷新页面后重试');
-}
-
-function fmt(s) {
-  s = Math.max(0, Math.round(s));
-  const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
-  return h ? h + ':' + String(m).padStart(2, '0') + ':' + String(x).padStart(2, '0')
-           : m + ':' + String(x).padStart(2, '0');
-}
-/* 带一位小数的分:秒——微调 0.5 秒时整秒显示看不出变化 */
-function fmt1(s) {
-  s = Math.max(0, s);
-  const m = Math.floor(s / 60), x = s - m * 60;
-  return m + ':' + (x < 10 ? '0' : '') + x.toFixed(1);
-}
-function esc(s) {
-  return String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-}
-function toast(msg, bad) {
-  // 这里必须直接查 DOM：#toast 是按需创建的，用容错版 $() 会拿到游离节点
-  let el = document.getElementById('toast');
-  if (!el) {
-    el = document.createElement('div'); el.id = 'toast';
-    el.style.cssText = 'position:fixed;left:50%;bottom:28px;transform:translateX(-50%);' +
-      'background:#1c2331;border:1px solid #334056;color:#dfe6f4;padding:9px 16px;border-radius:9px;' +
-      'font-size:12.5px;z-index:300;box-shadow:0 10px 30px rgba(0,0,0,.5);transition:.2s;opacity:0';
-    document.body.appendChild(el);
-  }
-  el.textContent = msg;
-  el.style.borderColor = bad ? '#5a2f38' : '#334056';
-  el.style.opacity = 1;
-  clearTimeout(el._t);
-  el._t = setTimeout(() => (el.style.opacity = 0), 2600);
-}
-
-/* ── 任务轮询 ─────────────────────────────────────── */
-/* 扫描统一收尾：以前任务报错时 watchJob 直接 return，onDone 不执行，
-   #btnScan 一直是 disabled —— 重新导入时看着就像「按钮坏了」。
-   现在不管成功 / 失败 / 排队超时，都从这里把按钮和遮罩恢复。 */
-function endScan() {
-  if (!S.scanPending) return;
-  S.scanPending = false;
-  $('#btnScan').disabled = false;
-  impHide();
-}
-const PHASE_LABEL = { queued: '排队中', index: '分集与字幕', ocr: '画面字幕识别',
-  acts: '画面动作扫描', analyze: '剧情分析', done: '完成', error: '出错' };
-function watchJob(onDone, onFail, onCancel) {
-  clearInterval(S.jobTimer);
-  $('#globalbar').classList.add('on');
-  S.jobTimer = setInterval(async () => {
-    let j;
-    try { j = await api('/api/job', undefined, 'GET'); } catch (e) { return; }
-    const pct = j.progress || 0;
-    // 导出任务：按钮跟着后端状态走（暂停 / 继续 / 正在取消），
-    // 重复点、取消后再刷新都不会让界面和后端对不上
-    if (j.cancel_supported) exportUi(true, { paused: j.paused, cancelling: j.cancel_requested });
-    $('#progBar').style.width = pct + '%';
-    $('#globalbar').style.width = pct + '%';
-    $('#pmsg').textContent = j.msg || '';
-    // 导入遮罩上显示当前阶段（index / ocr / acts / analyze），
-    // 几十集时用户能一眼看出卡在哪一步，而不是只有一个百分比
-    if (S.scanPending && $('#impSub')) {
-      $('#impSub').textContent = (PHASE_LABEL[j.phase] || '处理中') + ' · ' + (j.msg || '');
-    }
-    if (j.state === 'done' || j.state === 'error' || j.state === 'cancelled') {
-      clearInterval(S.jobTimer);
-      endScan();
-      impHide();
-      $('#globalbar').classList.remove('on');
-      exportUi(false);
-      // 取消停在当前进度上，不装成 100%，也不清零——用户能看到停在哪
-      $('#progBar').style.width = j.state === 'done' ? '100%'
-        : (j.state === 'cancelled' ? pct + '%' : '0');
-      if (j.state === 'cancelled') {
-        $('#pmsg').textContent = j.msg || '已取消，未保留未完成文件';
-        toast('已取消导出：未完成的文件已删除');
-        onCancel && onCancel();
-        return;
-      }
-      if (j.state === 'error') {
-        $('#pmsg').textContent = '出错：' + j.msg;
-        toast(j.msg, true);
-        if (onFail) onFail(j.msg);
-        return;
-      }
-      $('#pmsg').textContent = '完成';
-      onDone && onDone(j.result);
-    }
-  }, 700);
-}
-
 /* ── 导入 ─────────────────────────────────────────── */
 /* 导入遮罩：扫描期间把旧剧的画面盖住。
    不然旧项目的剧集/候选还留在屏幕上，很容易被当成"新剧识别成了旧剧"。 */
@@ -1318,8 +1148,105 @@ $('#diagClose').onclick = () => $('#diagModal').classList.remove('on');
 $('#diagModal').addEventListener('click', (e) => {
   if (e.target.id === 'diagModal') $('#diagModal').classList.remove('on');
 });
+/* ── 存储与任务面板 ───────────────────────────────── */
+function fmtSize(n) {
+  n = Number(n) || 0;
+  if (n >= 1024 ** 3) return (n / 1024 ** 3).toFixed(2) + ' GB';
+  if (n >= 1024 ** 2) return (n / 1024 ** 2).toFixed(1) + ' MB';
+  if (n >= 1024) return (n / 1024).toFixed(0) + ' KB';
+  return n + ' B';
+}
+const JOB_KIND_LABEL = {
+  scan: '导入扫描', ocr: '画面字幕识别', acts: '动作扫描', multimodal: '多模态扫描',
+  autocut: '自动混剪', autocut_batch: '批量混剪', highlight: '高光剪辑',
+  render: '顺剪导出', batch: '批量导出', job: '任务',
+};
+async function runStoragePanel() {
+  const body = $('#diagBody');
+  $('#diagModal').classList.add('on');
+  body.innerHTML = '<div class="dg"><div class="it ok"><span class="mk">…</span>' +
+    '<span class="ms">正在统计存储占用与任务状态……</span></div></div>';
+  try {
+    const [st, js] = await Promise.all([
+      api('/api/storage', undefined, 'GET'),
+      api('/api/jobs', undefined, 'GET'),
+    ]);
+    drawStoragePanel(body, st, js);
+  } catch (e) {
+    body.innerHTML = '<div class="dg"><div class="it no"><span class="mk">✗</span>' +
+      '<span class="ms">' + esc(e.message) + '</span></div></div>';
+  }
+}
+function drawStoragePanel(body, st, js) {
+  const disk = st.disk || {};
+  let h = '<div class="dg"><div class="it ok"><span class="mk">◉</span><span class="nm">磁盘</span>' +
+    '<span class="ms">剩余 ' + fmtSize(disk.free) + ' / 共 ' + fmtSize(disk.total) +
+    '（已用 ' + fmtSize(disk.used) + '）</span></div>';
+  (st.items || []).forEach((x) => {
+    const btn = x.clearable
+      ? ' <button class="btn xs ghost" data-clean="' + esc(x.key) + '">清理</button>' : '';
+    h += '<div class="it ok"><span class="mk">·</span><span class="nm">' + esc(x.label) + '</span>' +
+      '<span class="ms" title="' + esc(x.tip || '') + '">' + fmtSize(x.bytes) + ' · ' + x.files +
+      ' 个文件' + (x.tip ? ' · ' + esc(x.tip) : '') + '</span>' + btn + '</div>';
+  });
+  const up = st.uploads || {};
+  if (up.deletable !== undefined) {
+    h += '<div class="sum">上传素材：正在使用 ' + up.used + ' 个（' + fmtSize(up.used_bytes) + '），' +
+      '最近上传 ' + up.recent + ' 个，可清理未引用素材 ' + up.deletable + ' 个（' +
+      fmtSize(up.deletable_bytes) + '）</div>';
+  }
+  h += '</div>';
+
+  const jobs = js.jobs || [];
+  h += '<div class="dg" style="margin-top:10px"><div class="it ok"><span class="mk">◉</span>' +
+    '<span class="nm">最近任务</span><span class="ms">运行中 ' +
+    jobs.filter((j) => j.state === 'running').length + ' · 排队 ' + (js.queued || 0) + '</span></div>';
+  if (!jobs.length) h += '<div class="sum">还没有任务记录</div>';
+  jobs.slice(0, 8).forEach((j) => {
+    const ok = j.state === 'done';
+    const stTxt = j.state === 'running' ? (j.progress || 0) + '%'
+      : (j.state === 'error' ? '失败' : (j.state === 'queued' ? '排队中'
+      : (j.state === 'cancelled' ? '已取消' : '完成')));
+    const rec = j.recoverable
+      ? ' <button class="btn xs" data-recover="' + esc(j.id) + '">重新执行</button>' : '';
+    h += '<div class="it ' + (ok ? 'ok' : 'no') + '"><span class="mk">' + (ok ? '✓' : '!') + '</span>' +
+      '<span class="nm">' + esc(JOB_KIND_LABEL[j.kind] || j.kind) +
+      (j.interrupted ? '（已中断）' : '') + '</span><span class="ms">' + esc(j.project || '') +
+      ' · ' + stTxt + ' · ' + esc(j.msg || '') + '</span>' + rec + '</div>';
+  });
+  h += '</div>';
+  body.innerHTML = h;
+
+  body.querySelectorAll('[data-clean]').forEach((btn) => {
+    btn.onclick = async () => {
+      const target = btn.getAttribute('data-clean');
+      const item = (st.items || []).find((x) => x.key === target) || {};
+      if (!confirm('确定清理「' + (item.label || target) + '」？\n\n' + (item.tip || ''))) return;
+      btn.disabled = true;
+      try {
+        const r = await api('/api/storage/clean', { target });
+        toast('已清理 ' + fmtSize(r.removed_bytes) + '（' + r.removed_files + ' 个文件）');
+        const js2 = await api('/api/jobs', undefined, 'GET');
+        drawStoragePanel(body, r, js2);
+      } catch (e) { toast(e.message, true); btn.disabled = false; }
+    };
+  });
+  body.querySelectorAll('[data-recover]').forEach((btn) => {
+    btn.onclick = async () => {
+      const jid = btn.getAttribute('data-recover');
+      btn.disabled = true;
+      try {
+        const r = await api('/api/jobs/recover', { job_id: jid });
+        if ((r.errors || []).length) toast('恢复失败：' + r.errors[0].error, true);
+        else toast('已重新加入任务队列');
+        runStoragePanel();
+      } catch (e) { toast(e.message, true); btn.disabled = false; }
+    };
+  });
+}
 $('#lnkDoc').onclick = () => runDoctor();
 $('#fwDiag').onclick = () => runDoctor();
+$('#fwStorage').onclick = () => runStoragePanel();
 $('#fwNew').onclick = () => {
   $('#folder').value = '';
   $('#projName').value = '';
@@ -4314,18 +4241,21 @@ function acBatchRows(items) {
 function watchAcBatch() {
   clearInterval(S.acTimer);
   $('#globalbar').classList.add('on');
+  const jid = S.lastJobId || '';
+  const qs = jid ? '?job_id=' + encodeURIComponent(jid) : '';
   S.acTimer = setInterval(async () => {
     let j;
-    try { j = await api('/api/job', undefined, 'GET'); } catch (e) { return; }
+    try { j = await api('/api/job' + qs, undefined, 'GET'); } catch (e) { return; }
     const pct = j.progress || 0;
     $('#progBar').style.width = pct + '%';
     $('#globalbar').style.width = pct + '%';
     $('#pmsg').textContent = j.msg || '';
     if (Array.isArray(j.items) && j.items.length) acBatchRows(j.items);
-    if (j.state !== 'done' && j.state !== 'error') return;
+    if (j.state !== 'done' && j.state !== 'error' && j.state !== 'cancelled') return;
     clearInterval(S.acTimer);
     setTimeout(() => $('#globalbar').classList.remove('on'), 800);
     $('#acBatch').disabled = false;
+    if (j.state === 'cancelled') { toast('已取消批量混剪：未完成的文件已删除'); return; }
     if (j.state === 'error') { toast(j.msg || '批量混剪失败', true); return; }
     const r = j.result || {};
     if (r.dir) showOutDir(r.dir);

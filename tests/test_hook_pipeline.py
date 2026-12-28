@@ -120,8 +120,19 @@ def main() -> int:
         ck("good 样本端到端强制进池", True, "无 drop 候选，跳过")
     hookfeedback.clear()
 
-    # 7) API 路由注册
-    paths = [r.path for r in APP.app.routes]
+    # 7) API 路由注册（兼容 include_router 嵌套路由）
+    def _all_paths(routes):
+        out = []
+        for r in routes:
+            if hasattr(r, "path"):
+                out.append(r.path)
+            orig = getattr(r, "original_router", None)   # FastAPI 新版延迟 include 的嵌套路由
+            if orig is not None:
+                out.extend(_all_paths(orig.routes))
+            elif hasattr(r, "routes"):
+                out.extend(_all_paths(r.routes))
+        return out
+    paths = _all_paths(APP.app.routes)
     ck("三段式 API 注册", all(p in paths for p in (
         "/api/hookpipeline", "/api/hookpipeline/config",
         "/api/hookpipeline/feedback", "/api/hookpipeline/report")))

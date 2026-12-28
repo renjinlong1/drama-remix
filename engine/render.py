@@ -67,7 +67,8 @@ def _cut(seg: dict, proj: dict, work: Path, i: int, w: int, h: int, fit: str,
         key = segcache.make_key(ep, seg, w, h, fit, crf, preset,
                                 vbitrate, audio_kbps,
                                 audio_tag=("ep:" + audiocache.make_key(ep)
-                                           if audio_norm == "episode" else "film"))
+                                           if audio_norm == "episode" else "film"),
+                                encoder="libx264")
         if ctl is not None:
             ctl.check()
         if segcache.place(key, out):

@@ -5,11 +5,13 @@
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import hashlib
 import itertools
 import math
 import os
+import queue
 import re
 import random
 import shutil
@@ -19,42 +21,31 @@ import threading
 import time
 import webbrowser
 from pathlib import Path
-from urllib.parse import urlparse
 
 import uvicorn
-from fastapi import Body, FastAPI, File, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
+from fastapi import Body, FastAPI, HTTPException, Request
+from fastapi.responses import (FileResponse, HTMLResponse, JSONResponse, Response,
+                               StreamingResponse)
 from fastapi.staticfiles import StaticFiles
 
 from engine import analyze as analyzemod
-from engine import audiocache as audiocachemod
 from engine import budget as budmod
 from engine.exportctl import ExportCancelled, ExportCtl
 from engine import autocut as autocutmod
-from engine import ffmpegx, hlcut, hooksem, hookfeedback, hwaccel, multimodal as mmmod, naming, ocrsubs, pack
+from engine import ffmpegx, hlcut, hwaccel, multimodal as mmmod, naming, ocrsubs
+from engine import jobqueue as jobqueuemod
 from engine import plan as planmod
-from engine import segcache as segcachemod
 from engine import planid as planidmod
 from engine import project as projmod
 from engine import render as rendermod
 from engine import subs, vision
 
-ROOT = Path(__file__).resolve().parent
-WEB = ROOT / "web"
-DATA = ROOT / "data"
-UPLOADS = DATA / "uploads"
-THUMBS = DATA / "thumbs"
-OUTPUT = ROOT / "output"
-for d in (DATA, UPLOADS, THUMBS, OUTPUT, ROOT / "projects"):
-    d.mkdir(parents=True, exist_ok=True)
+from appctx import (DATA, LOCK, LOG_PATH, MEDIA_TYPES, OUTPUT, ROOT, STATE,
+                    THUMBS, UPLOADS, UPLOAD_CHUNK, UPLOAD_MAX_BYTES,
+                    UPLOAD_MAX_MB, VID_EXTS, WEB, log)
 
 app = FastAPI(title="枫的瞬剪")
 app.mount("/assets", StaticFiles(directory=str(WEB)), name="assets")
-
-STATE: dict = {"project": None, "analysis": None, "plan": None, "job": None,
-               "exports": set(), "forgotten": set(),
-               "multimodal": None, "autoplan": None, "hlplan": None}
-LOCK = threading.Lock()
 
 # 导入两段式：动作扫描是整集解码，几十集要几十秒到几分钟。
 # 待扫集数超过这个阈值时，先把时间轴 / 钩子交给界面，动作扫描转后台补。
@@ -111,11 +102,26 @@ def _clean_stale_work():
 EXPORT_KINDS = {"render", "batch", "autocut", "autocut_batch", "highlight"}
 
 _JOB_CTL: ExportCtl | None = None
+_JOB_CTLS: dict[str, ExportCtl] = {}
+_PENDING_JOB = threading.local()
+JOB_STATE_PATH = Path(os.environ.get("DC_JOBS_PATH") or (DATA / "jobs" / "jobs.json"))
+JOBMGR = jobqueuemod.JobManager(state_path=JOB_STATE_PATH)
+
+
+def _on_active_job(job: dict | None) -> None:
+    """当前执行任务切换时，同步 STATE["job"] 与导出控制器。"""
+    global _JOB_CTL
+    STATE["job"] = job
+    if job is not None:
+        job["cancel_supported"] = job["id"] in _JOB_CTLS
+    _JOB_CTL = _JOB_CTLS.get(job["id"]) if job else None
+
+
+JOBMGR.set_publisher(_on_active_job)
 
 
 def _job_ctl() -> ExportCtl | None:
-    with LOCK:
-        return _JOB_CTL
+    return _JOB_CTL
 
 
 def _render_out(p: dict, pl: dict, out, opts: dict, emit, ctl) -> dict:
@@ -125,73 +131,133 @@ def _render_out(p: dict, pl: dict, out, opts: dict, emit, ctl) -> dict:
     return rendermod.render(p, pl, out, opts, emit, ctl=ctl)
 
 
-def _job_start(kind: str):
+def _job_start(kind: str) -> dict:
+    """创建任务并登记到队列；同一时刻只跑一个，其余 FIFO 排队。"""
     global _JOB_CTL
-    with LOCK:
-        if STATE["job"] and STATE["job"]["state"] == "running":
-            raise HTTPException(409, "有任务正在跑，等它完成")
-        ctl = ExportCtl() if kind in EXPORT_KINDS else None
-        _JOB_CTL = ctl
-        STATE["job"] = {"kind": kind, "state": "running", "progress": 0,
-                        "phase": "queued", "msg": "准备中", "result": None,
-                        "t0": time.time(),
-                        "paused": False, "cancel_requested": False,
-                        "cancel_supported": ctl is not None}
+    ctl = ExportCtl() if kind in EXPORT_KINDS else None
+    job = JOBMGR.create(kind, cancel_supported=ctl is not None)
+    if ctl is not None:
+        _JOB_CTLS[job["id"]] = ctl
+        if JOBMGR.active_id() == job["id"]:
+            _JOB_CTL = ctl
+            job["cancel_supported"] = True       # 已开始执行，可暂停 / 取消
+        else:
+            job["cancel_supported"] = False      # 排队中还不能暂停 / 取消
+    p = STATE.get("project")
+    job["project"] = (p or {}).get("name") or ""
+    _PENDING_JOB.job_id = job["id"]
+    JOBMGR.persist()
+    log.info("任务创建：%s（%s%s）", kind, job["id"],
+             "，排队" if job.get("state") == "queued" else "")
+    return job
+
+
+def _job_replay(job: dict, endpoint: str, body) -> None:
+    """记下重新发起任务所需的请求参数：服务重启后可在存储与任务面板一键恢复。"""
+    try:
+        blob = json.loads(json.dumps(body if body is not None else {}, ensure_ascii=False))
+    except (TypeError, ValueError):
+        return
+    if len(json.dumps(blob, ensure_ascii=False)) > 256 * 1024:
+        return
+    job["_replay"] = {"endpoint": endpoint, "body": blob}
+    JOBMGR.persist()
+
+
+def _emit_target_job() -> dict | None:
+    """进度写到哪个任务：当前线程刚创建的任务优先，否则写正在跑的任务。"""
+    jid = getattr(_PENDING_JOB, "job_id", None)
+    if jid:
+        job = JOBMGR.get(jid)
+        if job is not None:
+            return job
+    return STATE.get("job")
 
 
 def _job_emit(pct: float, msg: str, phase: str = ""):
-    if not STATE["job"]:
+    job = _emit_target_job()
+    if not job:
         return
     # 暂停期间不再让管线刷进度：否则「已暂停」会被下一句 "剪辑片段 3/8" 盖掉
-    if STATE["job"].get("paused") or STATE["job"].get("cancel_requested"):
+    if job.get("paused") or job.get("cancel_requested"):
         return
-    STATE["job"]["progress"] = round(max(0, min(100, pct)), 1)
-    STATE["job"]["msg"] = msg
+    job["progress"] = round(max(0, min(100, pct)), 1)
+    job["msg"] = msg
     if phase:
-        STATE["job"]["phase"] = phase
+        job["phase"] = phase
+    JOBMGR.notify_current(job)
 
 
-def _job_done(result=None, err: str | None = None):
+def _job_done(result=None, err: str | None = None, jid: str | None = None):
     global _JOB_CTL
-    if not STATE["job"]:
+    job = JOBMGR.get(jid) if jid else STATE.get("job")
+    if not job:
         return
-    _JOB_CTL = None
-    STATE["job"].update(paused=False, cancel_requested=False)
+    jid = jid or job.get("id")
+    job.update(paused=False, cancel_requested=False)
+    kind = job.get("kind") or "job"
     if err:
-        STATE["job"].update(state="error", msg=err, progress=100, phase="error")
+        log.error("任务失败：%s：%s", kind, err)
+        job.update(state="error", msg=err, progress=100, phase="error")
     else:
-        STATE["job"].update(state="done", msg="完成", progress=100, phase="done",
-                            result=result)
+        log.info("任务完成：%s（%.1fs）", kind, time.time() - job.get("t0", time.time()))
+        job.update(state="done", msg="完成", progress=100, phase="done", result=result)
+    if STATE.get("job") is job:
+        _JOB_CTL = None
+    if jid:
+        _JOB_CTLS.pop(jid, None)
+    if getattr(_PENDING_JOB, "job_id", None) == jid:
+        _PENDING_JOB.job_id = None
+    JOBMGR.notify_current(job)
+    JOBMGR.finish(jid)
 
 
-def _job_cancelled():
+def _job_cancelled(jid: str | None = None):
     """取消是正常收尾，不是失败：重开导出时不该看到一条红色报错。"""
     global _JOB_CTL
-    if not STATE["job"]:
+    job = JOBMGR.get(jid) if jid else STATE.get("job")
+    if not job:
         return
-    STATE["job"].update(state="cancelled", phase="cancelled", result=None,
-                        paused=False, cancel_requested=False,
-                        msg="已取消，未保留未完成文件")
-    _JOB_CTL = None
+    jid = jid or job.get("id")
+    log.info("任务取消：%s", job.get("kind") or "job")
+    job.update(state="cancelled", phase="cancelled", result=None,
+               paused=False, cancel_requested=False,
+               msg="已取消，未保留未完成文件")
+    if STATE.get("job") is job:
+        _JOB_CTL = None
+    if jid:
+        _JOB_CTLS.pop(jid, None)
+    if getattr(_PENDING_JOB, "job_id", None) == jid:
+        _PENDING_JOB.job_id = None
+    JOBMGR.notify_current(job)
+    JOBMGR.finish(jid)
 
 
 def _bg(fn, *a, **kw):
+    jid = getattr(_PENDING_JOB, "job_id", None)
+    _PENDING_JOB.job_id = None
+    if not jid or not JOBMGR.exists(jid):
+        jid = _job_start("job")["id"]
+
     def run():
         try:
             r = fn(*a, **kw)
-            _job_done(result=r)
+            _job_done(result=r, jid=jid)
         except ExportCancelled:
-            _job_cancelled()
+            _job_cancelled(jid=jid)
         except Exception as e:  # noqa: BLE001
-            _job_done(err=str(e))
-    threading.Thread(target=run, daemon=True).start()
+            log.exception("[%s] 后台任务异常", ((JOBMGR.get(jid) or {}).get("kind")) or "job")
+            _job_done(err=str(e), jid=jid)
+
+    if not JOBMGR.attach(jid, run):
+        _job_done(err="任务已结束，无法启动", jid=jid)
 
 
 # ── 基础 ────────────────────────────────────────────────────────────
 def _asset_ver() -> str:
-    """前端资源指纹：改过 app.js/style.css 就换版本号，避免浏览器拿旧 JS。"""
+    """前端资源指纹：改过 core.js / app.js / style.css 就换版本号，避免浏览器拿旧 JS。"""
     v = 0
-    for n in ("app.js", "style.css", "index.html"):
+    for n in ("core.js", "app.js", "style.css", "index.html"):
         try:
             v = max(v, int((WEB / n).stat().st_mtime))
         except OSError:
@@ -211,7 +277,7 @@ async def _asset_no_cache(request, call_next):
 def index():
     html = (WEB / "index.html").read_text(encoding="utf-8")
     v = _asset_ver()
-    for n in ("app.js", "style.css"):
+    for n in ("core.js", "app.js", "style.css"):
         html = html.replace(f'/assets/{n}"', f'/assets/{n}?v={v}"')
     return HTMLResponse(html, headers={"Cache-Control": "no-store, must-revalidate"})
 
@@ -230,61 +296,6 @@ def status():
     return {"ffmpeg": True, "ffmpeg_path": path, "ffmpeg_version": ver,
             "ocr": ok_ocr, "ocr_msg": ocr_msg, "hwaccel": hwaccel.status(),
             "projects": projmod.recent(8), "asset_ver": av}
-
-
-@app.get("/api/hwaccel")
-def hwaccel_state():
-    """硬件解码完整状态：能力、后端、自检明细、收益基准、运行期回退次数。"""
-    return hwaccel.detect()
-
-
-def _origin_ok(value: str | None) -> bool:
-    """只放行本机页面（空 Origin/Referer 视为本地直接调用，如 curl）。"""
-    if not value:
-        return True
-    try:
-        host = (urlparse(value).hostname or "").lower()
-    except Exception:  # noqa: BLE001
-        return False
-    return host in ("127.0.0.1", "localhost", "::1")
-
-
-def _local_only(request) -> None:
-    """挡掉外部网页对本地接口的跨站调用（本地服务没有鉴权）。"""
-    if request is None:
-        return
-    origin = request.headers.get("origin") or ""
-    referer = request.headers.get("referer") or ""
-    if (origin and not _origin_ok(origin)) or (referer and not _origin_ok(referer)):
-        raise HTTPException(403, "只允许本机界面调用该接口")
-
-
-@app.post("/api/hwaccel/recheck")
-def hwaccel_recheck(body: dict = Body(default={}), request: Request = None):
-    """重新自检。可传 sample=本机视频路径，让基准更贴近当前这部剧。"""
-    _local_only(request)
-    body = body if isinstance(body, dict) else {}
-    sample = body.get("sample") or None
-    if sample:
-        good = hwaccel.valid_sample(sample)
-        if not good:
-            raise HTTPException(400, "sample 必须是本机存在且可解码的视频文件路径"
-                                     "（不支持网络路径 / URL）")
-        sample = good
-    return hwaccel.recheck(sample)
-
-
-@app.post("/api/hwaccel/mode")
-def hwaccel_mode(body: dict = Body(default={}), request: Request = None):
-    """切换模式：default(默认软件) / auto(能力可用即启用) / smart(仅实测更快才启用)
-    / off / 具体后端名。"""
-    _local_only(request)
-    body = body if isinstance(body, dict) else {}
-    mode = str(body.get("mode") if body.get("mode") is not None else "default").strip().lower()
-    if mode not in ("default", "", "auto", "smart", "off") \
-            and mode not in hwaccel.compiled_methods():
-        raise HTTPException(400, f"不支持的解码模式：{mode}")
-    return hwaccel.set_mode(mode)
 
 
 def _check_scan_folder(folder: str) -> None:
@@ -331,7 +342,10 @@ def scan(body: dict = Body(...)):
         STATE["forgotten"].discard(projmod._safe_name(name))
         STATE["multimodal"] = None
         STATE["autoplan"], STATE["hlplan"] = None, None
-    _job_start("scan")
+    job = _job_start("scan")
+    job["project"] = name
+    _job_replay(job, "/api/scan", {"folder": folder, "name": name,
+                                   "ocr": use_ocr, "acts": acts_mode})
 
     def work():
         _check_scan_folder(folder)
@@ -430,7 +444,7 @@ def scan(body: dict = Body(...)):
         _prewarm_thumbs()
         return out
     _bg(work)
-    return {"ok": True, "name": name, "notice": notice,
+    return {"ok": True, "name": name, "notice": notice, "job_id": job["id"],
             "acts": acts_mode, "defer_threshold": ACTS_DEFER_AFTER,
             "phases": ["index", "ocr", "acts", "analyze"]}
 
@@ -487,7 +501,8 @@ def run_ocr(body: dict = Body(default={})):
     if not p:
         raise HTTPException(400, "还没有导入剧集")
     force = bool(body.get("force", False))
-    _job_start("ocr")
+    job = _job_start("ocr")
+    _job_replay(job, "/api/ocr", body)
 
     def work():
         r = projmod.apply_ocr(p, progress=lambda pct, msg: _job_emit(pct, "OCR · " + msg),
@@ -502,7 +517,7 @@ def run_ocr(body: dict = Body(default={})):
         out["ocr"] = r
         return out
     _bg(work)
-    return {"ok": True}
+    return {"ok": True, "job_id": job["id"]}
 
 
 @app.post("/api/acts")
@@ -519,7 +534,8 @@ def scan_acts(body: dict = Body(default={})):
         raise HTTPException(400, "还没有导入剧集")
     body = body or {}
     force = bool(body.get("force", False))
-    _job_start("acts")
+    job = _job_start("acts")
+    _job_replay(job, "/api/acts", body)
 
     def work():
         before = vision.pending(p, ROOT)
@@ -553,7 +569,8 @@ def scan_acts(body: dict = Body(default={})):
         out["acts_mode"] = "inline"
         return out
     _bg(work)
-    return {"ok": True, "force": force, "phases": ["acts", "analyze"]}
+    return {"ok": True, "force": force, "job_id": job["id"],
+            "phases": ["acts", "analyze"]}
 
 
 @app.post("/api/project/delete")
@@ -1213,7 +1230,8 @@ def multimodal_scan(body: dict = Body(default={})):
     if not p:
         raise HTTPException(400, "还没有导入剧集")
     force = bool(body.get("force", False))
-    _job_start("multimodal")
+    job = _job_start("multimodal")
+    _job_replay(job, "/api/multimodal/scan", body)
 
     def work():
         _job_emit(2, "准备多模态识别")
@@ -1231,7 +1249,7 @@ def multimodal_scan(body: dict = Body(default={})):
                 "units": len(fused["units"])}
 
     _bg(work)
-    return {"ok": True}
+    return {"ok": True, "job_id": job["id"]}
 
 
 AUTOCUT_MAX_PLANS = 9
@@ -1306,7 +1324,8 @@ def autocut_render(body: dict = Body(...)):
             out = outdir / f"{safe}_{random.randint(1, 999)}.mp4"
     opts = _pack_opts(body, title)
     _simple_guard(pl, body, "自动混剪方案")
-    _job_start("autocut")
+    job = _job_start("autocut")
+    _job_replay(job, "/api/autocut/render", body)
 
     def work():
         ctl = _job_ctl()
@@ -1315,7 +1334,7 @@ def autocut_render(body: dict = Body(...)):
         return r
 
     _bg(work)
-    return {"ok": True, "out": str(out), "dir": str(outdir)}
+    return {"ok": True, "out": str(out), "dir": str(outdir), "job_id": job["id"]}
 
 
 @app.post("/api/autocut/batch")
@@ -1346,9 +1365,10 @@ def autocut_batch(body: dict = Body(...)):
     namer = naming.Namer(outdir, tpl) if tpl else None
 
     _simple_guard({"estimated": 0.0}, body, "自动混剪方案")   # 先校验包装本身放得下
-    _job_start("autocut_batch")
+    job = _job_start("autocut_batch")
+    _job_replay(job, "/api/autocut/batch", body)
     with LOCK:
-        STATE["job"]["items"] = [{
+        job["items"] = [{
             "index": pl["index"], "name": pl["name"], "state": "pending",
             "pct": 0, "msg": "等待", "out": "", "error": "",
             "target": pl["target"], "style": pl["style"],
@@ -1358,7 +1378,7 @@ def autocut_batch(body: dict = Body(...)):
 
     def set_item(i: int, **kw):
         with LOCK:
-            for it in (STATE["job"] or {}).get("items") or []:
+            for it in job.get("items") or []:
                 if it.get("index") == i:
                     it.update(kw)
                     break
@@ -1429,7 +1449,7 @@ def autocut_batch(body: dict = Body(...)):
                 "dir": str(outdir), "title": title}
 
     _bg(work)
-    return {"ok": True, "total": n, "dir": str(outdir), "plans": plans}
+    return {"ok": True, "total": n, "dir": str(outdir), "plans": plans, "job_id": job["id"]}
 
 
 @app.post("/api/plan/identify")
@@ -1528,7 +1548,8 @@ def highlight_render(body: dict = Body(...)):
         "max_size_mb": float(bit.get("max_size_mb") or 400),
     })
     _simple_guard(pl, body, "高光剪辑方案")
-    _job_start("highlight")
+    job = _job_start("highlight")
+    _job_replay(job, "/api/highlight/render", body)
 
     def work():
         ctl = _job_ctl()
@@ -1537,7 +1558,7 @@ def highlight_render(body: dict = Body(...)):
         return r
 
     _bg(work)
-    return {"ok": True, "out": str(out), "dir": str(outdir)}
+    return {"ok": True, "out": str(out), "dir": str(outdir), "job_id": job["id"]}
 
 
 @app.post("/api/render")
@@ -1561,7 +1582,8 @@ def render(body: dict = Body(...)):
             out = outdir / f"{safe}_{random.randint(1, 999)}.mp4"
     opts = _pack_opts(body, title)
     _budget_guard(pl, body)      # 包装 / 硬上限 / 人工删拍变了 → 409 方案需更新
-    _job_start("render")
+    job = _job_start("render")
+    _job_replay(job, "/api/render", body)
 
     def work():
         ctl = _job_ctl()
@@ -1572,7 +1594,7 @@ def render(body: dict = Body(...)):
         return r
 
     _bg(work)
-    return {"ok": True, "out": str(out), "dir": str(outdir)}
+    return {"ok": True, "out": str(out), "dir": str(outdir), "job_id": job["id"]}
 
 
 @app.post("/api/batch")
@@ -1620,7 +1642,8 @@ def batch(body: dict = Body(...)):
         for k in range(1, n + 1):
             jobs.append((hi, k, n, it["hook"], ends[k - 1]))
 
-    _job_start("batch")
+    job = _job_start("batch")
+    _job_replay(job, "/api/batch", body)
 
     def work():
         ctl = _job_ctl()
@@ -1719,196 +1742,107 @@ def batch(body: dict = Body(...)):
                 "budget": budmod.summary(0.0, opts, None)}
 
     _bg(work)
-    return {"ok": True, "total": len(jobs), "dir": str(outdir)}
-
-
-@app.post("/api/reveal")
-def reveal(body: dict = Body(...)):
-    """在系统文件管理器里打开成片所在文件夹。"""
-    raw = str(body.get("path") or "").strip().strip('"')
-    if not raw:
-        raise HTTPException(400, "还没指定文件夹")
-    p = Path(raw).expanduser()
-    if not p.is_dir():
-        raise HTTPException(404, "文件夹不存在，可能被移走了")
-    try:
-        if os.name == "nt":
-            os.startfile(str(p))  # noqa: S606  本地单机工具，打开自己的目录
-        elif sys.platform == "darwin":
-            subprocess.Popen(["open", str(p)])
-        else:
-            subprocess.Popen(["xdg-open", str(p)])
-    except Exception as e:  # noqa: BLE001
-        raise HTTPException(500, f"打不开资源管理器：{e}") from None
-    return {"ok": True, "path": str(p)}
-
-
-@app.get("/api/segcache")
-def segcache_state():
-    """已编码片段缓存：命中它就跳过重编码。重复导出 / 批量多投的主要提速来源。"""
-    return {"ok": True, **segcachemod.stats()}
-
-
-@app.post("/api/segcache/clear")
-def segcache_clear():
-    """清空片段缓存（安全：正在跑的导出已经把需要的片段硬链接进中间目录）。"""
-    return {"ok": True, "removed": segcachemod.clear()}
-
-
-@app.get("/api/audiocache")
-def audiocache_state():
-    """整集音频预归一缓存：命中后最终混流不再做 loudnorm（按集归一模式）。"""
-    return {"ok": True, **audiocachemod.stats()}
-
-
-@app.post("/api/audiocache/clear")
-def audiocache_clear():
-    return {"ok": True, "removed": audiocachemod.clear()}
-
-
-@app.get("/api/hooksem")
-def hooksem_state():
-    """可选语义复判：缓存状态 + 当前项目开关（不回传 api_key）。"""
-    with LOCK:
-        p = STATE["project"]
-    cfg = (p or {}).get("hook_semantic") if p else None
-    safe_cfg = None
-    if isinstance(cfg, dict):
-        safe_cfg = {k: v for k, v in cfg.items() if k != "api_key"}
-        if cfg.get("api_key"):
-            safe_cfg["has_key"] = True
-    return {"ok": True, **hooksem.stats(),
-            "config": safe_cfg, "enabled": hooksem.enabled(cfg)}
-
-
-@app.post("/api/hooksem/config")
-def hooksem_config(body: dict = Body(default={})):
-    """配置当前项目的语义复判：enabled / endpoint / model / api_key。
-
-    只写项目字段 hook_semantic，不主动联网；下次 analyze 时按配置打分，
-    失败自动降级。api_key 为空字符串表示不改动已存的值（前端不回传密钥）；
-    需要清空已存密钥时显式传 clear_key=true。
-    """
-    with LOCK:
-        p = STATE["project"]
-        if not p:
-            raise HTTPException(400, "尚未加载项目")
-        cfg = dict(p.get("hook_semantic") or {})
-        for k in ("enabled", "endpoint", "model", "api_key", "weight"):
-            if k not in body:
-                continue
-            v = body[k]
-            if k == "api_key":
-                # 前端出于安全不回显密钥：空值一律视为「不改动」，绝不覆盖已存值
-                if isinstance(v, str) and v.strip():
-                    cfg[k] = v.strip()
-                continue
-            if k == "enabled":
-                cfg[k] = bool(v)
-            elif k == "weight":
-                try:
-                    cfg[k] = max(0.0, min(float(v), 10.0))
-                except (TypeError, ValueError):
-                    raise HTTPException(400, "weight 必须是数字")
-            else:
-                cfg[k] = str(v or "").strip()
-        if body.get("clear_key"):
-            cfg.pop("api_key", None)
-        p["hook_semantic"] = cfg
-        projmod.save(p)
-    return {"ok": True, "enabled": hooksem.enabled(cfg),
-            "config": {k: v for k, v in cfg.items() if k != "api_key"},
-            "has_key": bool(cfg.get("api_key")),
-            "msg": "已保存，重新识别钩子时生效"}
-
-
-@app.post("/api/hooksem/clear")
-def hooksem_clear():
-    return {"ok": True, "removed": hooksem.clear_cache()}
-
-
-# ── 三段式钩子识别：高召回 → 观众视角复核 → 误判样本迭代 ─────────────
-@app.get("/api/hookpipeline")
-def hookpipeline_state():
-    """三段式状态：当前项目开关 + 误判样本统计（默认关闭，不影响主流程）。"""
-    with LOCK:
-        p, a = STATE["project"], STATE["analysis"]
-    cfg = (p or {}).get("hook_pipeline") if p else None
-    return {"ok": True, "enabled": bool(cfg) and (
-                not isinstance(cfg, dict) or bool(cfg.get("enabled", True))),
-            "config": cfg, "feedback": hookfeedback.stats(),
-            "report": hookfeedback.index(),
-            "pipeline_meta": ((a or {}).get("hook_meta") or {}).get("pipeline")}
-
-
-@app.post("/api/hookpipeline/config")
-def hookpipeline_config(body: dict = Body(default={})):
-    """配置当前项目的三段式开关：enabled / review 等；保存后重新识别生效。"""
-    with LOCK:
-        p = STATE["project"]
-        if not p:
-            raise HTTPException(400, "尚未加载项目")
-        cfg = dict(p.get("hook_pipeline") or {})
-        for k in ("enabled", "review"):
-            if k in body:
-                cfg[k] = body[k]
-        p["hook_pipeline"] = cfg
-        projmod.save(p)
-    return {"ok": True, "enabled": bool(cfg) and (
-                not isinstance(cfg, dict) or bool(cfg.get("enabled", True))),
-            "config": cfg, "msg": "已保存，重新识别钩子时生效"}
-
-
-@app.post("/api/hookpipeline/feedback")
-def hookpipeline_feedback(body: dict = Body(...)):
-    """登记误判样本：verdict=good（漏抓）/ bad（误判），按 ep+g0 定位。"""
-    try:
-        ep = int(body.get("ep"))
-        g0 = float(body.get("g0"))
-    except (TypeError, ValueError):
-        raise HTTPException(400, "ep / g0 必须是数字")
-    try:
-        item = hookfeedback.add(ep, g0, str(body.get("verdict") or ""),
-                                reason=str(body.get("reason") or ""),
-                                text=str(body.get("text") or ""))
-    except ValueError as e:
-        raise HTTPException(400, str(e))
-    return {"ok": True, "sample": item, "stats": hookfeedback.stats(),
-            "msg": "样本已登记，重新识别后强制裁决生效"}
-
-
-@app.delete("/api/hookpipeline/feedback")
-def hookpipeline_feedback_delete(body: dict = Body(...)):
-    """删除单个误判样本。"""
-    try:
-        ep, g0 = int(body.get("ep")), float(body.get("g0"))
-    except (TypeError, ValueError):
-        raise HTTPException(400, "ep / g0 必须是数字")
-    return {"ok": hookfeedback.remove(ep, g0), "stats": hookfeedback.stats()}
-
-
-@app.post("/api/hookpipeline/feedback/clear")
-def hookpipeline_feedback_clear():
-    return {"ok": True, "removed": hookfeedback.clear()}
-
-
-@app.get("/api/hookpipeline/report")
-def hookpipeline_report():
-    """A/B 报告：以当前样本为准的召回增益与误判率，用于迭代验收。"""
-    with LOCK:
-        a = STATE["analysis"]
-    meta = ((a or {}).get("hook_meta") or {}).get("pipeline") or {}
-    samples = hookfeedback.all_samples()
-    good = {k for k, v in samples.items() if v.get("verdict") == "good"}
-    bad = {k for k, v in samples.items() if v.get("verdict") == "bad"}
-    return {"ok": True, "stats": hookfeedback.stats(), "pipeline": meta,
-            "good_samples": len(good), "bad_samples": len(bad),
-            "note": "样本命中情况见重新识别后的 pipeline.review 统计"}
+    return {"ok": True, "total": len(jobs), "dir": str(outdir), "job_id": job["id"]}
 
 
 @app.get("/api/job")
-def job():
-    return STATE["job"] or {"state": "idle", "progress": 0, "msg": ""}
+def job(job_id: str = ""):
+    if job_id:
+        snap = jobqueuemod.public_job(JOBMGR.get(job_id))
+        return snap or {"state": "idle", "progress": 0, "msg": ""}
+    snap = jobqueuemod.public_job(STATE.get("job"))
+    return snap or {"state": "idle", "progress": 0, "msg": ""}
+
+
+@app.get("/api/job/stream")
+async def job_stream(request: Request, job_id: str = ""):
+    """SSE 推送任务进度：先推一帧当前快照，任务结束即收流；15 秒无事件发心跳。"""
+    async def gen():
+        sub = JOBMGR.subscribe(job_id or None)
+        try:
+            cur = JOBMGR.get(job_id) if job_id else STATE.get("job")
+            snap = jobqueuemod.public_job(cur) or {"state": "idle", "progress": 0, "msg": ""}
+            yield "data: " + json.dumps(snap, ensure_ascii=False, separators=(",", ":")) + "\n\n"
+            if snap.get("state") in jobqueuemod.TERMINAL_STATES:
+                return
+            while True:
+                if await request.is_disconnected():
+                    break
+                try:
+                    item = await asyncio.to_thread(sub.get, True, 15.0)
+                except queue.Empty:
+                    yield ": ping\n\n"
+                    continue
+                yield "data: " + json.dumps(item, ensure_ascii=False,
+                                            separators=(",", ":")) + "\n\n"
+                if item.get("state") in jobqueuemod.TERMINAL_STATES:
+                    if not job_id or item.get("id") == job_id:
+                        break
+        finally:
+            JOBMGR.unsubscribe(sub)
+    return StreamingResponse(gen(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+# 任务种类 → 可重放端点函数名（用于服务重启后恢复被中断的任务）
+_JOB_RECOVER_ENDPOINTS = {
+    "/api/scan": "scan", "/api/ocr": "run_ocr", "/api/acts": "scan_acts",
+    "/api/multimodal/scan": "multimodal_scan", "/api/autocut/render": "autocut_render",
+    "/api/autocut/batch": "autocut_batch", "/api/highlight/render": "highlight_render",
+    "/api/render": "render", "/api/batch": "batch",
+}
+
+
+@app.get("/api/jobs")
+def jobs_list():
+    """最近任务列表（含排队 / 运行 / 中断标记），给「存储与任务」面板用。"""
+    rows = []
+    for j in reversed(JOBMGR.all_jobs()):
+        rows.append({
+            "id": j.get("id"), "kind": j.get("kind"), "project": j.get("project") or "",
+            "state": j.get("state"), "phase": j.get("phase"), "msg": j.get("msg") or "",
+            "progress": j.get("progress", 0),
+            "interrupted": bool(j.get("interrupted")),
+            "recoverable": bool(j.get("interrupted") and not j.get("recovered")
+                                and j.get("_replay")),
+            "recovered": bool(j.get("recovered")),
+            "t0": j.get("t0"), "started": j.get("started"),
+        })
+    return {"ok": True, "active": JOBMGR.active_id() or "",
+            "queued": JOBMGR.queued_count(), "jobs": rows[:30]}
+
+
+@app.post("/api/jobs/recover")
+def jobs_recover(body: dict = Body(default={})):
+    """重新发起上次服务重启时被中断的任务（可指定 job_id；默认恢复全部可恢复项）。"""
+    body = body if isinstance(body, dict) else {}
+    want = str(body.get("job_id") or "")
+    targets = JOBMGR.interrupted_jobs()
+    if want:
+        targets = [j for j in targets if j.get("id") == want]
+    started, errors = [], []
+    for old in targets:
+        rep = old.get("_replay") or {}
+        fname = _JOB_RECOVER_ENDPOINTS.get(rep.get("endpoint") or "")
+        fn = globals().get(fname) if fname else None
+        if fn is None:
+            errors.append({"job_id": old.get("id"), "error": "该任务没有可重放的参数"})
+            continue
+        try:
+            r = fn(rep.get("body") or {})
+            new_id = (r or {}).get("job_id") if isinstance(r, dict) else ""
+            JOBMGR.mark_recovered(old["id"])
+            started.append({"old_job_id": old["id"], "new_job_id": new_id,
+                            "kind": old.get("kind"), "project": old.get("project") or ""})
+        except HTTPException as e:
+            errors.append({"job_id": old.get("id"), "error": str(e.detail)})
+        except Exception as e:  # noqa: BLE001
+            log.exception("恢复任务失败：%s", old.get("id"))
+            errors.append({"job_id": old.get("id"), "error": str(e)})
+    if not targets and want:
+        raise HTTPException(404, "没有找到可恢复的中断任务")
+    log.info("恢复中断任务：成功 %d，失败 %d", len(started), len(errors))
+    return {"ok": True, "started": started, "errors": errors}
 
 
 def _export_job() -> tuple[dict, ExportCtl]:
@@ -1946,6 +1880,7 @@ def job_pause(body: dict = Body(default={})):
         elif changed:
             cur["msg"] = "继续导出…"
         snap = dict(cur)
+    JOBMGR.notify_current(cur)
     return {"ok": True, "paused": paused, "changed": changed, "job": snap}
 
 
@@ -1962,6 +1897,7 @@ def job_cancel():
         cur["cancel_requested"] = True
         cur["paused"] = False
         cur["msg"] = "正在取消，未完成文件会被删除…"
+    JOBMGR.notify_current(cur)
     ctl.cancel()
     with LOCK:
         return {"ok": True, "changed": True, "job": dict(STATE.get("job") or {})}
@@ -2131,7 +2067,6 @@ def frame(ep: int, t: float = 1.0):
     return FileResponse(str(key), media_type="image/jpeg")
 
 
-VID_EXTS = {".mp4", ".mov", ".mkv", ".webm", ".avi", ".m4v", ".flv", ".ts", ".wmv"}
 
 
 @app.get("/api/doctor")
@@ -2229,117 +2164,10 @@ def doctor():
 
 
 
-@app.post("/api/upload")
-async def upload(file: UploadFile = File(...)):
-    ext = Path(file.filename or "x.png").suffix.lower() or ".png"
-    if ext not in (".png", ".jpg", ".jpeg", ".webp") and ext not in VID_EXTS:
-        raise HTTPException(400, "只支持 png/jpg/webp 图片或 mp4/mov 等视频")
-    name = f"{int(time.time())}_{random.randint(100, 999)}{ext}"
-    dest = UPLOADS / name
-    dest.write_bytes(await file.read())
-    return {"path": str(dest), "name": file.filename}
-
-
-@app.get("/api/media/info")
-def media_info(p: str = ""):
-    """探测上传的尾帧素材：图片还是视频、时长、并生成一张缩略图。"""
-    src = p.strip().strip('"')
-    f = Path(src)
-    if not f.exists():
-        raise HTTPException(404, "文件不存在")
-    ext = f.suffix.lower()
-    is_video = ext in VID_EXTS
-    out = {"is_video": is_video, "duration": 0.0, "width": 0, "height": 0,
-           "has_audio": False, "thumb": ""}
-    key = THUMBS / f"up_{f.stem[:40]}_{f.stat().st_size}.jpg"
-    if is_video:
-        try:
-            info = ffmpegx.probe(src)
-        except Exception as e:  # noqa: BLE001
-            raise HTTPException(400, f"视频无法识别：{e}") from None
-        out.update(duration=round(info["duration"], 2), width=info["width"],
-                   height=info["height"], has_audio=info["has_audio"])
-        if not key.exists():
-            ffmpegx.run(["-y", "-ss", f"{min(1.0, max(0.1, info['duration'] / 2)):.2f}",
-                         "-i", src, "-frames:v", "1", "-q:v", "4", str(key)],
-                        timeout=60, check=False)
-    else:
-        try:
-            from PIL import Image
-            with Image.open(src) as im:
-                out["width"], out["height"] = im.size
-        except Exception:  # noqa: BLE001
-            raise HTTPException(400, "不是有效的图片文件") from None
-        key = Path(src)
-    if key.exists():
-        out["thumb"] = "/api/file?p=" + requests_quote(str(key))
-    return out
-
-
-def requests_quote(s: str) -> str:
-    from urllib.parse import quote
-    return quote(s)
-
-
-CARD_KINDS = ("overlay", "endframe")
 
 NO_SUB_MSG = ("没有读到台词：这个文件夹里既没有字幕文件（srt / ass / vtt），"
               "画面里也没识别到硬字幕。可以点「从画面识别字幕」再试一次，"
               "或给每集配上字幕文件后重新扫描——字幕和视频放同一文件夹、同名或按集数对应均可。")
-
-
-@app.post("/api/card/preview")
-def card_preview(body: dict = Body(...)):
-    """生成模板叠加 / 引导尾帧 预览图，不跑整片。"""
-    with LOCK:
-        p = STATE["project"]
-    kind = body.get("kind", "overlay")
-    if kind not in CARD_KINDS:
-        raise HTTPException(400, "未知预览类型")
-    size = body.get("size", "match")
-    w, h = rendermod.pick_size(p, size) if p else (720, 1280)
-    bg = None
-    if p:
-        e = p["episodes"][0]
-        bg = str(THUMBS / f"preview_{e['idx']}.jpg")
-        if not Path(bg).exists():
-            ffmpegx.run(["-y", "-ss", "1", "-i", e["path"], "-frames:v", "1",
-                         "-vf", f"scale={w}:-2", "-q:v", "4", bg], timeout=60, check=False)
-    out = DATA / f"_card_{kind}.png"
-    if kind == "overlay":
-        src = body.get("overlay") or ""
-        if not src or not Path(src).exists():
-            raise HTTPException(400, "先上传包装模板 png")
-        opacity = float(body.get("overlay_opacity", 1.0))
-        pack.compose_preview(bg if bg and Path(bg).exists() else None,
-                             src, out, w, h, opacity)
-    else:  # endframe
-        src = body.get("end_frame") or ""
-        if not src or not Path(src).exists():
-            raise HTTPException(400, "先上传引导尾帧（png 或 mp4）")
-        if Path(src).suffix.lower() in VID_EXTS:
-            # 视频尾帧：抽中段一帧作为预览（实际成片播放整段视频）
-            try:
-                d = ffmpegx.probe(src)["duration"]
-            except Exception as e:  # noqa: BLE001
-                raise HTTPException(400, f"视频无法识别：{e}") from None
-            ffmpegx.run(["-y", "-ss", f"{min(1.0, max(0.1, d / 2)):.2f}", "-i", src,
-                         "-frames:v", "1", "-vf",
-                         f"scale={w}:{h}:force_original_aspect_ratio=increase,"
-                         f"crop={w}:{h}", "-q:v", "4", str(out)], timeout=60)
-        else:
-            pack.prepare_end_frame(src, out, w, h)
-    return {"url": f"/api/card/show?kind={kind}&t={int(time.time() * 1000)}"}
-
-
-@app.get("/api/card/show")
-def card_show(kind: str = "overlay"):
-    if kind not in CARD_KINDS:
-        raise HTTPException(400, "未知预览类型")
-    f = DATA / f"_card_{kind}.png"
-    if not f.exists():
-        raise HTTPException(404, "还没生成预览")
-    return FileResponse(str(f), media_type="image/png")
 
 
 @app.post("/api/folder/pick")
@@ -2507,6 +2335,26 @@ def _list_dir(path_str: str) -> dict:
             "empty": not dirs and not files, "notice": notice}
 
 
+# ── 拆分出的领域路由（routes/）────────────────────────────────────
+from routes.cache import (audiocache_clear, audiocache_state,  # noqa: E402
+                          router as cache_router, segcache_clear, segcache_state)
+from routes.hooks import (hookpipeline_config, hookpipeline_feedback,  # noqa: E402
+                          hookpipeline_feedback_clear, hookpipeline_feedback_delete,
+                          hookpipeline_report, hookpipeline_state,
+                          hooksem_clear, hooksem_config, hooksem_state,
+                          router as hooks_router)
+from routes.hwaccel import (hwaccel_mode, hwaccel_recheck, hwaccel_state,  # noqa: E402
+                            router as hwaccel_router)
+from routes.media import (card_preview, card_show, media_info, reveal,  # noqa: E402
+                          router as media_router, upload)
+from routes.storage import router as storage_router, storage_clean, storage_state  # noqa: E402
+app.include_router(hwaccel_router)
+app.include_router(cache_router)
+app.include_router(hooks_router)
+app.include_router(media_router)
+app.include_router(storage_router)
+
+
 @app.exception_handler(HTTPException)
 def _http_err(request, exc):
     return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
@@ -2515,6 +2363,7 @@ def _http_err(request, exc):
 @app.exception_handler(Exception)
 def _unhandled(request, exc: Exception):
     """兜底：任何未预期异常也把具体原因返给前端，别只给一句 Internal Server Error。"""
+    log.exception("未处理异常：%s %s", request.method, request.url.path)
     msg = str(exc).strip() or exc.__class__.__name__
     return JSONResponse({"detail": f"服务内部错误：{msg}"}, status_code=500)
 
@@ -2550,6 +2399,7 @@ def main():
         time.sleep(1.0)
         return
     print(f"\n  枫的瞬剪已启动：{url}\n  关闭此窗口即退出\n")
+    log.info("服务启动：%s（Python %s，日志 %s）", url, sys.version.split()[0], LOG_PATH)
     if not os.environ.get("DC_NO_BROWSER"):
         threading.Timer(1.2, lambda: webbrowser.open(url)).start()
     uvicorn.run(app, host="127.0.0.1", port=port,

@@ -25,6 +25,28 @@ from . import ffmpegx
 DEFAULT_BAND = (0.52, 0.99)
 DEFAULT_FPS = 2.0
 
+# OCR 缓存口径版本：引擎/模型、字幕带、预处理或合并策略变化时 bump，
+# project 的 epNN.meta.json 会用它判断旧字幕能否复用（不一致则重新 OCR）。
+OCR_CACHE_VERSION = "ocr-v1-rapidocr-ppocrv3-band1"
+
+
+def cache_identity(path: "str | Path", video_fps: float | None = None) -> dict:
+    """源视频的内容指纹（绝对路径 + 大小 + 纳秒 mtime + 可选帧率）。
+
+    只做 stat，不读文件内容、不触发 OCR；文件不存在时抛 OSError，由调用方兜底。
+    """
+    p = Path(path)
+    st = p.stat()
+    ident = {
+        "path": str(p.resolve()),
+        "size": st.st_size,
+        "mtime_ns": st.st_mtime_ns,
+    }
+    if video_fps is not None:
+        ident["video_fps"] = round(float(video_fps), 3)
+    return ident
+
+
 _ENGINE = None
 _ENGINE_ERR = ""
 

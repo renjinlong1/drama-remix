@@ -1,0 +1,902 @@
+{
+  "when": "2026-12-23 11:40:31",
+  "project": {
+    "path": "E:\\顺剪\\顺剪工作台_最终版_便携_20261105-0955\\drama-remix\\projects\\Back to Pre-Apocalypse Rewriting Fate with My Five Brothers.json",
+    "name": "Back to Pre-Apocalypse Rewriting Fate with My Five Brothers",
+    "episodes": 80,
+    "total": 6923.6,
+    "sub_total": 0,
+    "acts": 707,
+    "hook_scorer": "tension-v5",
+    "hook_limit": 100,
+    "hook_pipeline": {
+      "enabled": true
+    }
+  },
+  "hooks": {
+    "ran": true,
+    "secs": 0.05,
+    "limit": 100,
+    "fresh_count": 100,
+    "archived_count": 100,
+    "score": {
+      "n": 100,
+      "min": 7.59,
+      "max": 25.59,
+      "mean": 12.856,
+      "median": 12.805,
+      "p50": 12.805,
+      "p90": 16.212,
+      "p95": 18.006,
+      "p99": 24.164
+    },
+    "kind_dist": {
+      "动作冲突": 62,
+      "悬念留扣": 12,
+      "爆发点": 11,
+      "剧情节点": 10,
+      "台词冲突": 3,
+      "身份反转": 2
+    },
+    "source_dist": {
+      "fusion": 93,
+      "visual": 7
+    },
+    "overlap_archived": {
+      "top10": 1.0,
+      "top25": 1.0,
+      "top50": 1.0,
+      "top100": 1.0
+    },
+    "scorer": "tension-v5",
+    "pipeline": {
+      "enabled": false
+    },
+    "top20": [
+      {
+        "rank": 1,
+        "key": "24@2174.7",
+        "ep": 24,
+        "g0": 2174.725,
+        "g1": 2193.36,
+        "dur": 18.635,
+        "score": 24.15,
+        "kind": "动作冲突",
+        "primary_label": "动作冲突",
+        "source": "fusion",
+        "text": "sitting at seventy-two million net. Warren, you're the best The bridge loan already paid itself off. The rest is all yours Put it to good use. Don't let your dad's hard work go to waste. Thanks.I will"
+      },
+      {
+        "rank": 2,
+        "key": "1@66.6",
+        "ep": 1,
+        "g0": 66.615,
+        "g1": 75.25,
+        "dur": 8.635,
+        "score": 18.58,
+        "kind": "悬念留扣",
+        "primary_label": "悬念留扣",
+        "source": "fusion",
+        "text": "I grabbed my phone and called my oldest brother. Charlie, you don't sound right. What happened? Or did you finally dump that freeloader? Atlas, bring our brothers home."
+      },
+      {
+        "rank": 3,
+        "key": "74@6423.8",
+        "ep": 74,
+        "g0": 6423.815,
+        "g1": 6442.95,
+        "dur": 19.135,
+        "score": 25.59,
+        "kind": "动作冲突",
+        "primary_label": "动作冲突",
+        "source": "fusion",
+        "text": "You owe me this! We pulled hundreds of infected off this building at the risk of our lives. If you want to talk debts, you owe us yours If we die here, that blood is on your hands! Given how far these"
+      },
+      {
+        "rank": 4,
+        "key": "35@2957.1",
+        "ep": 35,
+        "g0": 2957.1,
+        "g1": 2974.625,
+        "dur": 17.525,
+        "score": 16.98,
+        "kind": "爆发点",
+        "primary_label": "高能画面",
+        "source": "fusion",
+        "text": "Days of digging and still nothing on the yard. Bellandi sat slumped in his chair, wound tight as wire. Eight years of a contract marriage, and no warmth left in it. So he grabbed his coat and walked o"
+      },
+      {
+        "rank": 5,
+        "key": "34@2916.5",
+        "ep": 34,
+        "g0": 2916.455,
+        "g1": 2932.59,
+        "dur": 16.135,
+        "score": 16.77,
+        "kind": "悬念留扣",
+        "primary_label": "悬念留扣",
+        "source": "fusion",
+        "text": "It's too damn risky. What if there's something in the drink? A heavy dose of something? No. Absolutely not. Their panic was right there, just under the surface. I didn't explain. I just opened my palm"
+      },
+      {
+        "rank": 6,
+        "key": "42@3524.6",
+        "ep": 42,
+        "g0": 3524.585,
+        "g1": 3537.22,
+        "dur": 12.635,
+        "score": 18.12,
+        "kind": "动作冲突",
+        "primary_label": "动作冲突",
+        "source": "fusion",
+        "text": "I don't know why Theo's hands didn't affect me at all. But Elias merely looked at my back and I went tense. Charlie, when that guard ran at you today, I was too far away."
+      },
+      {
+        "rank": 7,
+        "key": "24@2158.7",
+        "ep": 24,
+        "g0": 2158.725,
+        "g1": 2167.135,
+        "dur": 8.41,
+        "score": 17.75,
+        "kind": "动作冲突",
+        "primary_label": "动作冲突",
+        "source": "fusion",
+        "text": "Day six. Atlas had the first cleanup at Ashbourne Manor done He'd also dropped twelve million on five tankers of dieseland propane. Plus a pile of generators."
+      },
+      {
+        "rank": 8,
+        "key": "14@1300.3",
+        "ep": 14,
+        "g0": 1300.345,
+        "g1": 1319.98,
+        "dur": 19.635,
+        "score": 14.81,
+        "kind": "悬念留扣",
+        "primary_label": "悬念留扣",
+        "source": "fusion",
+        "text": "Fight for it, Elias. What the hell are you still afraid of? That landed. Atlas let go, went inside,and left him standing there to think. The doubt in his eyes went cold and hard. He'd made up his mind"
+      },
+      {
+        "rank": 9,
+        "key": "32@2759.3",
+        "ep": 32,
+        "g0": 2759.285,
+        "g1": 2778.42,
+        "dur": 19.135,
+        "score": 18.61,
+        "kind": "台词冲突",
+        "primary_label": "台词冲突",
+        "source": "fusion",
+        "text": "I'll buy a pair tomorrow. Now shut up and help me crack that lock. Elias popped the reinforced cabinet right away. Crates of high-grade copper wire, insulation parts, and specialty power devices. I pu"
+      },
+      {
+        "rank": 10,
+        "key": "5@444.1",
+        "ep": 5,
+        "g0": 444.115,
+        "g1": 463.75,
+        "dur": 19.635,
+        "score": 15.9,
+        "kind": "动作冲突",
+        "primary_label": "动作冲突",
+        "source": "fusion",
+        "text": "Five million for a space big enough to hold' a whole city:? That's a sure win. Soon this city would be one big morgue for eight million people. Our only way out was here. Sit tight and wait for us."
+      },
+      {
+        "rank": 11,
+        "key": "13@1110.9",
+        "ep": 13,
+        "g0": 1110.875,
+        "g1": 1119.785,
+        "dur": 8.91,
+        "score": 15.46,
+        "kind": "悬念留扣",
+        "primary_label": "悬念留扣",
+        "source": "fusion",
+        "text": "Ten years of fear and hate came out as tears, all at once. What happened last time is settled. This time, none of us go down."
+      },
+      {
+        "rank": 12,
+        "key": "42@3468.6",
+        "ep": 42,
+        "g0": 3468.585,
+        "g1": 3488.22,
+        "dur": 19.635,
+        "score": 14.3,
+        "kind": "爆发点",
+        "primary_label": "高能画面",
+        "source": "fusion",
+        "text": "So you cut him off on purpose just now Of course. He needs to suffer a little Theo finished the dressing and left. When I turned off the light and lay down, I couldn't stop replaying what had happened"
+      },
+      {
+        "rank": 13,
+        "key": "12@995.4",
+        "ep": 12,
+        "g0": 995.375,
+        "g1": 1013.01,
+        "dur": 17.635,
+        "score": 16.15,
+        "kind": "动作冲突",
+        "primary_label": "动作冲突",
+        "source": "fusion",
+        "text": "The thirty-five-million bridge loan just cleared. The thirteen-point-five on the Ashbourne villa is covered. The rest of the cash can move anytime. Thanks, Warren. Thank me when the Get the contractsd"
+      },
+      {
+        "rank": 14,
+        "key": "1@81.1",
+        "ep": 1,
+        "g0": 81.115,
+        "g1": 99.25,
+        "dur": 18.135,
+        "score": 12.48,
+        "kind": "悬念留扣",
+        "primary_label": "悬念留扣",
+        "source": "fusion",
+        "text": "He said yes anyway Then he hung up and turned to the three operators beside him. His face was grim. What happened to Charlie? She wants the whole team back in Kingsport. Now. You get the commander to "
+      },
+      {
+        "rank": 15,
+        "key": "46@3927.0",
+        "ep": 46,
+        "g0": 3926.955,
+        "g1": 3936.59,
+        "dur": 9.635,
+        "score": 14.56,
+        "kind": "爆发点",
+        "primary_label": "高能画面",
+        "source": "fusion",
+        "text": "I had the sense to shut up and sit through the suffocating silence. Back home, my brothers gathered around me, all staring at my injured palm."
+      },
+      {
+        "rank": 16,
+        "key": "37@3106.2",
+        "ep": 37,
+        "g0": 3106.185,
+        "g1": 3123.595,
+        "dur": 17.41,
+        "score": 18.0,
+        "kind": "动作冲突",
+        "primary_label": "动作冲突",
+        "source": "fusion",
+        "text": "You'd have found a way. You're the smart one out of the three of you. Everything's closed out now. I'll keep the trust in your name. What he said left me hollow fora second. One less reason to call my"
+      },
+      {
+        "rank": 17,
+        "key": "7@600.3",
+        "ep": 7,
+        "g0": 600.275,
+        "g1": 614.41,
+        "dur": 14.135,
+        "score": 13.93,
+        "kind": "悬念留扣",
+        "primary_label": "悬念留扣",
+        "source": "fusion",
+        "text": "Think she's been crying cause she misses us? No way. Charlie always has a reason. Elias is right I can't wait to see my sister."
+      },
+      {
+        "rank": 18,
+        "key": "7@633.3",
+        "ep": 7,
+        "g0": 633.275,
+        "g1": 652.91,
+        "dur": 19.635,
+        "score": 14.34,
+        "kind": "台词冲突",
+        "primary_label": "台词冲突",
+        "source": "fusion",
+        "text": "Get out. You're not welcome in my home. Charlie, do you have to be this nasty? I came here in person. What more do you want? The last bit of charm drained out of his voice. His face went impatient and"
+      },
+      {
+        "rank": 19,
+        "key": "11@961.3",
+        "ep": 11,
+        "g0": 961.285,
+        "g1": 969.92,
+        "dur": 8.635,
+        "score": 14.17,
+        "kind": "动作冲突",
+        "primary_label": "动作冲突",
+        "source": "fusion",
+        "text": "Cashed out, it's close to a hundred and eighty million. Time here stands still, so nothing ever rots With this place, there's no limit to what we can do."
+      },
+      {
+        "rank": 20,
+        "key": "13@1124.9",
+        "ep": 13,
+        "g0": 1124.875,
+        "g1": 1137.01,
+        "dur": 12.135,
+        "score": 12.84,
+        "kind": "悬念留扣",
+        "primary_label": "悬念留扣",
+        "source": "fusion",
+        "text": "have been planning this foryears. Knowing the truth is enough. This time, anybody reaches for you, I take their hand off. Days of clenched nerves finally let go,"
+      }
+    ]
+  },
+  "ocr": {
+    "episodes": 80,
+    "ocr_episodes": 80,
+    "cues_total": 2880,
+    "cues_per_ep": {
+      "n": 80,
+      "min": 19.0,
+      "max": 55.0,
+      "mean": 36.0,
+      "median": 36.0,
+      "p50": 36.0,
+      "p90": 46.1,
+      "p95": 50.0,
+      "p99": 54.21
+    },
+    "video_total_secs": 6923.6,
+    "ocr_secs": {
+      "n": 80,
+      "min": 9.4,
+      "max": 41.3,
+      "mean": 20.94,
+      "median": 20.45,
+      "p50": 20.45,
+      "p90": 27.68,
+      "p95": 31.31,
+      "p99": 36.323
+    },
+    "ocr_frames": 13843,
+    "ocr_hit_frames": 10926,
+    "ocr_calls": 4614,
+    "ocr_total_secs": 1675.2,
+    "realtime_factor": 4.13
+  },
+  "perf": {
+    "ocr_perf.json": {
+      "exists": true,
+      "mtime": "2026-12-22 15:42:08",
+      "data": {
+        "when": "2026-12-22 10:14:54",
+        "n_ep": 4,
+        "base": {
+          "wall": 98.1,
+          "cpu": 1426.8,
+          "pct": 1454
+        },
+        "optimized_serial": {
+          "wall": 61.24,
+          "cpu": 199.77,
+          "pct": 326.0,
+          "meta": {
+            "eps": 4,
+            "cues": 138,
+            "secs": 61.1,
+            "empty": 0
+          }
+        },
+        "optimized": {
+          "wall": 36.33,
+          "cpu": 171.53,
+          "pct": 472.0,
+          "meta": {
+            "eps": 4,
+            "cues": 138,
+            "secs": 88.6,
+            "empty": 0
+          }
+        },
+        "speedup": 2.7,
+        "cpu_reduction_pct": 68,
+        "checks": [
+          {
+            "name": "并发结果与串行结果逐条一致（start/end/text）",
+            "ok": true,
+            "detail": "138 vs 138"
+          },
+          {
+            "name": "墙钟提速 ≥50%（实测 63%）",
+            "ok": true,
+            "detail": "98.1s → 36.33s"
+          },
+          {
+            "name": "CPU 占用强度下降 ≥50%（实测 68%）",
+            "ok": true,
+            "detail": "1454% → 472.0%"
+          },
+          {
+            "name": "优化版两次结果一致",
+            "ok": true,
+            "detail": ""
+          }
+        ],
+        "failed": 0
+      }
+    },
+    "scan_perf.json": {
+      "exists": true,
+      "mtime": "2026-11-23 14:55:07",
+      "data": {
+        "when": "2026-11-23 14:54:36",
+        "source": "10022_20261120_6242-20261120T025836Z-1-001.json",
+        "total_eps": 40,
+        "minutes": 17.1,
+        "hw_mode": "hardware",
+        "hw_backend": "cuda",
+        "batch": {
+          "hardware": false,
+          "backend": "",
+          "reason": "实测批量链路硬件更慢"
+        },
+        "runs": {
+          "miss_8w": {
+            "secs": 9.757,
+            "scanned": 8,
+            "events": 91,
+            "cache_hit": 0,
+            "pending": 0,
+            "batch_hw": false,
+            "batch_reason": "实测批量链路硬件慢 359%"
+          },
+          "hit_same_folder": {
+            "secs": 0.002,
+            "scanned": 0,
+            "events": 91,
+            "cache_hit": 8,
+            "pending": 0,
+            "batch_hw": false,
+            "batch_reason": "实测批量链路硬件慢 359%"
+          },
+          "hit_renamed": {
+            "secs": 0.001,
+            "scanned": 0,
+            "events": 91,
+            "cache_hit": 8,
+            "pending": 0,
+            "batch_hw": false,
+            "batch_reason": "实测批量链路硬件慢 359%"
+          },
+          "miss_4w": {
+            "secs": 11.299,
+            "scanned": 8,
+            "events": 91,
+            "cache_hit": 0,
+            "pending": 0,
+            "batch_hw": false,
+            "batch_reason": "实测批量链路硬件慢 359%"
+          },
+          "miss_8w_2": {
+            "secs": 9.742,
+            "scanned": 8,
+            "events": 91,
+            "cache_hit": 0,
+            "pending": 0,
+            "batch_hw": false,
+            "batch_reason": "实测批量链路硬件慢 359%"
+          }
+        },
+        "speedup_4_to_8": 1.16,
+        "deferred": {
+          "pending_secs": 0.001,
+          "analyze_secs": 0.02,
+          "first_screen_secs": 0.021,
+          "full_acts_estimate_secs": 48.7,
+          "saved_wait_secs": 48.7
+        }
+      }
+    },
+    "import_perf.json": {
+      "exists": true,
+      "mtime": "2026-12-16 11:17:19",
+      "data": {
+        "when": "2026-12-16 11:17:02",
+        "project": "Never Kiss Your Straight Roommate",
+        "n_acts": 4,
+        "n_ocr": 1,
+        "cpu_note": "本进程 CPU 时间/墙钟时间；ffmpeg 子进程另计",
+        "probe": {
+          "wall": 0.897,
+          "cpu": 2.312,
+          "cpu_pct": 257.7
+        },
+        "ocr": {
+          "wall": 11.915,
+          "cpu": 37.531,
+          "cpu_pct": 315.0
+        },
+        "acts": {
+          "wall": 4.37,
+          "cpu": 2.031,
+          "cpu_pct": 46.5
+        },
+        "analyze": {
+          "wall": 0.091,
+          "cpu": 0.078,
+          "cpu_pct": 85.6
+        }
+      }
+    },
+    "hwaccel_perf.json": {
+      "exists": true,
+      "mtime": "2026-11-23 11:28:21",
+      "data": {
+        "clip": "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\dc_perf\\ep.mp4",
+        "duration": 180.0,
+        "resolution": "720x1280",
+        "workers": 4,
+        "backends": {
+          "software": {
+            "scan_single": {
+              "secs": 3.67,
+              "diff": 1799,
+              "audio": 8438,
+              "rc": 0,
+              "timeout": false,
+              "ok": true
+            },
+            "scan_parallel_secs": 5.59,
+            "pure_decode": {
+              "secs": 0.9,
+              "rc": 0,
+              "ok": true
+            }
+          },
+          "cuda": {
+            "scan_single": {
+              "secs": 4.65,
+              "diff": 1799,
+              "audio": 8438,
+              "rc": 0,
+              "timeout": false,
+              "ok": true
+            },
+            "scan_parallel_secs": 14.7,
+            "pure_decode": {
+              "secs": 3.83,
+              "rc": 0,
+              "ok": true
+            }
+          },
+          "dxva2": {
+            "scan_single": {
+              "secs": 11.11,
+              "diff": 1799,
+              "audio": 8438,
+              "rc": 0,
+              "timeout": false,
+              "ok": true
+            },
+            "scan_parallel_secs": 14.81,
+            "pure_decode": {
+              "secs": 4.4,
+              "rc": 0,
+              "ok": true
+            }
+          },
+          "qsv": {
+            "scan_single": {
+              "secs": 0.29,
+              "diff": 0,
+              "audio": 0,
+              "rc": -1313558101,
+              "timeout": false,
+              "ok": false
+            },
+            "scan_parallel_secs": 0.39,
+            "pure_decode": {
+              "secs": 0.27,
+              "rc": -1313558101,
+              "ok": false
+            }
+          },
+          "d3d11va": {
+            "scan_single": {
+              "secs": 10.6,
+              "diff": 1799,
+              "audio": 8438,
+              "rc": 0,
+              "timeout": false,
+              "ok": true
+            },
+            "scan_parallel_secs": 15.56,
+            "pure_decode": {
+              "secs": 4.36,
+              "rc": 0,
+              "ok": true
+            }
+          }
+        }
+      }
+    },
+    "video_perf_after.json": {
+      "exists": true,
+      "mtime": "2026-11-20 09:30:03",
+      "data": {
+        "scan": {
+          "secs": 10.37,
+          "per_ep": 1.296,
+          "eps": 8,
+          "events": 0,
+          "minutes": 24.0,
+          "peak_mb": 55.1
+        },
+        "analyze": {
+          "secs": 0.063,
+          "beats": 288,
+          "highlights": 15,
+          "peak_mb": 26.0
+        },
+        "render": {
+          "secs": 10.26,
+          "duration": 119.3,
+          "segments": 2,
+          "size_mb": 5.0,
+          "peak_mb": 33.7
+        }
+      }
+    },
+    "segcache.json": {
+      "exists": true,
+      "mtime": "2026-12-23 11:39:02",
+      "data": {
+        "when": "2026-12-23 11:39:02",
+        "total": 26,
+        "failed": 0,
+        "checks": [
+          {
+            "name": "同素材同参数 → 同键",
+            "ok": true,
+            "detail": ""
+          },
+          {
+            "name": "任一参数变化都换键",
+            "ok": true,
+            "detail": "[]"
+          },
+          {
+            "name": "素材 mtime 变化 → 换键",
+            "ok": true,
+            "detail": ""
+          },
+          {
+            "name": "同状态重复取键稳定",
+            "ok": true,
+            "detail": ""
+          },
+          {
+            "name": "编码器不同 → 换键",
+            "ok": true,
+            "detail": ""
+          },
+          {
+            "name": "encoder 默认值保持 libx264 口径",
+            "ok": true,
+            "detail": ""
+          },
+          {
+            "name": "CHAIN_VERSION 变化 → 换键",
+            "ok": true,
+            "detail": ""
+          },
+          {
+            "name": "CHAIN_VERSION 恢复后键复原",
+            "ok": true,
+            "detail": ""
+          },
+          {
+            "name": "ffmpeg 版本标记变化 → 换键",
+            "ok": true,
+            "detail": ""
+          },
+          {
+            "name": "ff 标记恢复后键复原",
+            "ok": true,
+            "detail": ""
+          },
+          {
+            "name": "ffmpeg 版本标记可探测且非空",
+            "ok": true,
+            "detail": "6.1.1-essentials_build-www.gyan.dev"
+          },
+          {
+            "name": "ffmpeg 版本标记进程内稳定",
+            "ok": true,
+            "detail": ""
+          },
+          {
+            "name": "关闭开关时不写缓存",
+            "ok": true,
+            "detail": ""
+          },
+          {
+            "name": "写入缓存成功",
+            "ok": true,
+            "detail": ""
+          },
+          {
+            "name": "命中后能放进中间目录",
+            "ok": true,
+            "detail": ""
+          },
+          {
+            "name": "复用产物与原片段逐字节一致",
+            "ok": true,
+            "detail": ""
+          },
+          {
+            "name": "缓存被清掉不影响已经链接出去的片段",
+            "ok": true,
+            "detail": ""
+          },
+          {
+            "name": "未命中返回 False",
+            "ok": true,
+            "detail": ""
+          },
+          {
+            "name": "超过个数上限会淘汰",
+            "ok": true,
+            "detail": "{'files': 3, 'bytes': 12480, 'removed': 3}"
+          },
+          {
+            "name": "淘汰后总量随之下降",
+            "ok": true,
+            "detail": "12480"
+          },
+          {
+            "name": "统计接口字段齐全",
+            "ok": true,
+            "detail": ""
+          },
+          {
+            "name": "清空后为 0",
+            "ok": true,
+            "detail": ""
+          },
+          {
+            "name": "GET /api/segcache 可用",
+            "ok": true,
+            "detail": ""
+          },
+          {
+            "name": "状态接口读到的是隔离缓存",
+            "ok": true,
+            "detail": "1"
+          },
+          {
+            "name": "POST /api/segcache/clear 可用",
+            "ok": true,
+            "detail": ""
+          },
+          {
+            "name": "清理接口只清隔离缓存",
+            "ok": true,
+            "detail": "{'ok': True, 'removed': 1}"
+          }
+        ]
+      }
+    },
+    "audiocache.json": {
+      "exists": true,
+      "mtime": "2026-12-23 11:31:30",
+      "data": {
+        "when": "2026-12-23 11:31:30",
+        "total": 19,
+        "failed": 0,
+        "checks": [
+          {
+            "name": "首次生成成功",
+            "ok": true,
+            "detail": ""
+          },
+          {
+            "name": "生成的是纯音频",
+            "ok": true,
+            "detail": ""
+          },
+          {
+            "name": "归一音频时长与源一致（±0.25s）",
+            "ok": true,
+            "detail": "12.10s"
+          },
+          {
+            "name": "二次调用命中同一文件",
+            "ok": true,
+            "detail": ""
+          },
+          {
+            "name": "命中时不重写内容",
+            "ok": true,
+            "detail": ""
+          },
+          {
+            "name": "命中时不留临时文件",
+            "ok": true,
+            "detail": ""
+          },
+          {
+            "name": "无音轨返回 None",
+            "ok": true,
+            "detail": ""
+          },
+          {
+            "name": "文件不存在返回 None",
+            "ok": true,
+            "detail": ""
+          },
+          {
+            "name": "关闭开关时不命中",
+            "ok": true,
+            "detail": ""
+          },
+          {
+            "name": "素材 mtime 变化 → 换键",
+            "ok": true,
+            "detail": ""
+          },
+          {
+            "name": "clear 清空",
+            "ok": true,
+            "detail": ""
+          },
+          {
+            "name": "film 与 episode 口径的片段键不同",
+            "ok": true,
+            "detail": ""
+          },
+          {
+            "name": "film 模式出片成功",
+            "ok": true,
+            "detail": ""
+          },
+          {
+            "name": "episode 模式出片成功",
+            "ok": true,
+            "detail": ""
+          },
+          {
+            "name": "两种口径成片时长一致（±0.3s）",
+            "ok": true,
+            "detail": "38.6 vs 38.55"
+          },
+          {
+            "name": "film 响度在 -16 LUFS 附近",
+            "ok": true,
+            "detail": "-16.0"
+          },
+          {
+            "name": "episode 响度在 -16 LUFS 附近",
+            "ok": true,
+            "detail": "-16.0"
+          },
+          {
+            "name": "两种口径响度接近（±1.0 LU）",
+            "ok": true,
+            "detail": "-16.0 vs -16.0"
+          },
+          {
+            "name": "出片后音频缓存已写入",
+            "ok": true,
+            "detail": ""
+          }
+        ]
+      }
+    },
+    "run_all.json": {
+      "exists": true,
+      "mtime": "2026-12-23 11:40:19",
+      "data": {
+        "when": "2026-12-23 11:40:19",
+        "total": 1,
+        "passed": 1,
+        "failed": 0,
+        "cases": [
+          {
+            "name": "test_ui_recovery",
+            "ok": true,
+            "rc": 0,
+            "secs": 1.0,
+            "log": "E:\\顺剪\\顺剪工作台_最终版_便携_20261105-0955\\drama-remix\\tests\\results\\run_all\\test_ui_recovery.log",
+            "cleaned": []
+          }
+        ]
+      }
+    }
+  }
+}

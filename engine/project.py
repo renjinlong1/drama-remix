@@ -8,7 +8,9 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import threading
 import time
+import uuid
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -130,12 +132,83 @@ def restore_deleted(file: str) -> dict:
             "folder_ok": _folder_state(data) == "ok"}
 
 
-def _cached_ocr_srt(name: str, idx: int) -> Path | None:
-    """以前 OCR 识别过的字幕（data/ocr/<剧名>/epNN.srt）。"""
+def _ocr_meta_path(srt: Path) -> Path:
+    """epNN.srt 对应的内容指纹 sidecar：epNN.meta.json。"""
+    return srt.with_name(srt.stem + ".meta.json")
+
+
+def read_ocr_meta(srt: Path) -> dict | None:
+    """读取 OCR 缓存 sidecar；不存在 / 损坏 / 非对象一律返回 None（按旧缓存兼容）。"""
+    try:
+        mp = _ocr_meta_path(srt)
+        if not mp.is_file():
+            return None
+        d = json.loads(mp.read_text(encoding="utf-8"))
+        return d if isinstance(d, dict) else None
+    except (OSError, ValueError):
+        return None
+
+
+def write_ocr_meta(srt: Path, video: "str | Path | None" = None,
+                   video_fps: float | None = None, extra: dict | None = None) -> None:
+    """原子写入 OCR 缓存 sidecar。任何失败都不得影响字幕主流程。"""
+    try:
+        data: dict = {"version": ocrsubs.OCR_CACHE_VERSION}
+        if video is not None:
+            data.update(ocrsubs.cache_identity(video, video_fps))
+        if extra:
+            for k, v in extra.items():
+                if k != "version":
+                    data[k] = v
+        mp = _ocr_meta_path(srt)
+        tmp = mp.with_name(mp.name + ".tmp")
+        tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+        os.replace(tmp, mp)
+    except OSError:
+        pass
+
+
+def _ocr_meta_matches(meta: dict | None, video: Path | None,
+                      video_fps: float | None) -> bool:
+    """严格校验 sidecar：OCR 口径版本 + 源视频路径/大小/mtime（+帧率）一致。"""
+    if not isinstance(meta, dict):
+        return False
+    if meta.get("version") != ocrsubs.OCR_CACHE_VERSION:
+        return False
+    if video is None:
+        return True
+    try:
+        if meta.get("path") and meta["path"] != str(video.resolve()):
+            return False
+        st = video.stat()
+        if int(meta.get("size", -1)) != st.st_size:
+            return False
+        if int(meta.get("mtime_ns", -1)) != st.st_mtime_ns:
+            return False
+        if video_fps is not None and meta.get("video_fps") is not None:
+            if abs(float(meta["video_fps"]) - float(video_fps)) > 0.05:
+                return False
+    except (OSError, TypeError, ValueError):
+        return False
+    return True
+
+
+def _cached_ocr_srt(name: str, idx: int, video: Path | None = None,
+                    video_fps: float | None = None) -> Path | None:
+    """以前 OCR 识别过的字幕（data/ocr/<剧名>/epNN.srt）。
+
+    有 epNN.meta.json 时按「OCR 口径版本 + 源视频指纹」严格校验，防止同序号
+    视频被替换 / 文件夹增删导致序号漂移后复用错字幕；没有 sidecar 的旧缓存
+    继续兼容命中，由 scan() 命中后补写 meta（平滑迁移，不强制全量重 OCR）。
+    """
     for cand in {_safe_name(name), _safe_name(Path(name).name)}:
         p = OCR_DIR / cand / f"ep{idx:02d}.srt"
-        if p.exists() and p.stat().st_size > 40:
-            return p
+        if not (p.exists() and p.stat().st_size > 40):
+            continue
+        meta = read_ocr_meta(p)
+        if meta is not None and not _ocr_meta_matches(meta, video, video_fps):
+            continue
+        return p
     return None
 
 
@@ -179,7 +252,8 @@ def scan(folder: str | Path, name: str = "") -> dict:
         # 没有字幕文件时，接回之前从画面识别出来的字幕，避免重新导入把 OCR 结果丢掉
         # 先按文件夹名找（真正的剧身份），再退回剧名，防止改了剧名就串到别的剧
         if not cues:
-            cached = _cached_ocr_srt(folder.name, i + 1) or _cached_ocr_srt(pname, i + 1)
+            cached = (_cached_ocr_srt(folder.name, i + 1, v, info.get("fps"))
+                      or _cached_ocr_srt(pname, i + 1, v, info.get("fps")))
             if cached:
                 # 旧 OCR 缓存坏了（半截文件 / 换系统时编码变了）不能让整次导入失败：
                 # 当作没有字幕继续走，需要时用户还能手动重跑画面识别。
@@ -190,6 +264,11 @@ def scan(folder: str | Path, name: str = "") -> dict:
                 if cues:
                     src = "ocr"
                     sp = cached
+                    # 旧版缓存没有 sidecar：本次确认能读出字幕，就补上视频指纹，
+                    # 下次导入即可严格校验（替换同序号视频不会再串用旧字幕）。
+                    if read_ocr_meta(cached) is None:
+                        write_ocr_meta(cached, v, info.get("fps"),
+                                       extra={"backfilled": True, "source": "scan"})
         ep = {
             "idx": i + 1,
             "file": v.name,
@@ -292,6 +371,11 @@ def apply_ocr(proj: dict, progress=None, force: bool = False,
         _e, r = results[i]
         srt = out_dir / f"ep{ep['idx']:02d}.srt"
         ocrsubs.write_srt(r["cues"], srt)
+        write_ocr_meta(srt, ep.get("path"), ep.get("fps"), extra={
+            "sample_fps": fps,
+            "frames": r["frames"], "hit_frames": r["hit_frames"],
+            "ocr_calls": r["ocr_calls"], "secs": r["secs"],
+        })
         ep["cues"] = r["cues"]
         ep["sub"] = srt.name
         ep["sub_path"] = str(srt)
@@ -340,6 +424,20 @@ def loc(proj: dict, gtime: float) -> tuple[int, float]:
     return last["idx"], max(0.0, min(last["dur"], gtime - last["offset"]))
 
 
+_LOCK_GUARD = threading.Lock()
+_SAVE_LOCKS: dict[str, threading.RLock] = {}
+
+
+def _save_lock(path: Path) -> threading.RLock:
+    """同一个项目文件一把锁：导出线程与界面保存并发时串行写，别互相覆盖半截文件。"""
+    key = str(path)
+    with _LOCK_GUARD:
+        lk = _SAVE_LOCKS.get(key)
+        if lk is None:
+            lk = _SAVE_LOCKS[key] = threading.RLock()
+        return lk
+
+
 def save(proj: dict) -> str:
     """把项目写成 projects/<剧名>.json。
 
@@ -350,32 +448,34 @@ def save(proj: dict) -> str:
     """
     PROJ.mkdir(exist_ok=True)
     path = PROJ / f"{_safe_name(proj['name'])}.json"
-    # 同名项目换了另一部剧：先把旧存档另存一份 .bak，万一判断错了还能捞回来
-    if path.exists():
-        try:
-            prev = json.loads(path.read_text(encoding="utf-8"))
-            if str(prev.get("folder") or "") != str(proj.get("folder") or ""):
-                (PROJ / (path.stem + ".json.bak")).write_bytes(path.read_bytes())
-        except Exception:  # noqa: BLE001
-            pass
-    text = json.dumps({**proj}, ensure_ascii=False)
-    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
-    try:
-        tmp.write_text(text, encoding="utf-8")
-        for attempt in range(3):
+    with _save_lock(path):
+        # 同名项目换了另一部剧：先把旧存档另存一份 .bak，万一判断错了还能捞回来
+        if path.exists():
             try:
-                os.replace(tmp, path)
-                break
-            except PermissionError:
-                # Windows 上杀毒 / 索引服务可能短暂占着目标文件
-                if attempt == 2:
-                    raise
-                time.sleep(0.05)
-    finally:
+                prev = json.loads(path.read_text(encoding="utf-8"))
+                if str(prev.get("folder") or "") != str(proj.get("folder") or ""):
+                    (PROJ / (path.stem + ".json.bak")).write_bytes(path.read_bytes())
+            except Exception:  # noqa: BLE001
+                pass
+        text = json.dumps({**proj}, ensure_ascii=False)
+        # 临时文件名带线程号 + 随机串：同进程多线程同时保存也不会撞名
+        tmp = path.with_name(f".{path.name}.{os.getpid()}.{threading.get_ident()}.{uuid.uuid4().hex[:6]}.tmp")
         try:
-            tmp.unlink(missing_ok=True)     # 异常路径别把 .tmp 留在 projects 里
-        except OSError:
-            pass
+            tmp.write_text(text, encoding="utf-8")
+            for attempt in range(3):
+                try:
+                    os.replace(tmp, path)
+                    break
+                except PermissionError:
+                    # Windows 上杀毒 / 索引服务可能短暂占着目标文件
+                    if attempt == 2:
+                        raise
+                    time.sleep(0.05)
+        finally:
+            try:
+                tmp.unlink(missing_ok=True)     # 异常路径别把 .tmp 留在 projects 里
+            except OSError:
+                pass
     return str(path)
 
 

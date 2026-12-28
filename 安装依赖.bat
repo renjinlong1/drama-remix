@@ -1,5 +1,5 @@
 @echo off
-title ·ãµÄË²¼ô ¡¤ °²×°ÒÀÀµ
+title æ«çš„ç¬å‰ª Â· å®‰è£…ä¾èµ–
 cd /d "%~dp0"
 set PYTHONIOENCODING=gbk
 set "PY="
@@ -9,13 +9,13 @@ if not defined PY (
   if not errorlevel 1 set "PY=python"
 )
 if not defined PY (
-  echo [!] Ã»ÓĞÕÒµ½ Python
+  echo [!] æ²¡æœ‰æ‰¾åˆ° Python
   pause
   exit /b 1
 )
-echo Ê¹ÓÃ¹úÄÚ¾µÏñ°²×°ÒÀÀµ£¨Ê×´ÎÔ¼ 1-3 ·ÖÖÓ£©...
+echo ä½¿ç”¨å›½å†…é•œåƒå®‰è£…ä¾èµ–ï¼ˆé¦–æ¬¡çº¦ 1-3 åˆ†é’Ÿï¼‰...
 "%PY%" -m pip install --upgrade pip -i https://mirrors.aliyun.com/pypi/simple/ --trusted-host mirrors.aliyun.com
-"%PY%" -m pip install fastapi uvicorn pillow python-multipart rapidocr-onnxruntime pywebview pythonnet proxy_tools bottle -i https://mirrors.aliyun.com/pypi/simple/ --trusted-host mirrors.aliyun.com
+"%PY%" -m pip install -r "%~dp0requirements.txt" -i https://mirrors.aliyun.com/pypi/simple/ --trusted-host mirrors.aliyun.com
 echo.
-echo Íê³É¡£Ë«»÷¡¸Æô¶¯.bat¡¹£¨ä¯ÀÀÆ÷°æ£©»ò¡¸Æô¶¯Ó¦ÓÃ.bat¡¹£¨¶ÀÁ¢´°¿Ú°æ£©¼´¿ÉÊ¹ÓÃ¡£
+echo å®Œæˆã€‚åŒå‡»ã€Œå¯åŠ¨.batã€ï¼ˆæµè§ˆå™¨ç‰ˆï¼‰æˆ–ã€Œå¯åŠ¨åº”ç”¨.batã€ï¼ˆç‹¬ç«‹çª—å£ç‰ˆï¼‰å³å¯ä½¿ç”¨ã€‚
 pause

@@ -1,0 +1,91 @@
+{
+  "checks": [
+    {
+      "name": "夹具产出非空主池",
+      "ok": true,
+      "detail": "n=29"
+    },
+    {
+      "name": "无反馈时两次识别 key/分数完全一致",
+      "ok": true,
+      "detail": "29 vs 29"
+    },
+    {
+      "name": "无反馈时不写 feedback_applied",
+      "ok": true,
+      "detail": "{'enabled': False}"
+    },
+    {
+      "name": "主池 bad 候选在普通识别路径被剔除",
+      "ok": true,
+      "detail": "3@135.9"
+    },
+    {
+      "name": "hook_meta.pipeline 记录 bad=1",
+      "ok": true,
+      "detail": "{'applied': 1, 'good': 0, 'bad': 1, 'dropped': 1}"
+    },
+    {
+      "name": "剔除后候选数恰好 -1（不补位、不丢其它）",
+      "ok": true,
+      "detail": "28 vs 28"
+    },
+    {
+      "name": "主池 good 候选保留",
+      "ok": true,
+      "detail": "14@795.9"
+    },
+    {
+      "name": "good 提权幅度恰好为 FEEDBACK_GOOD_BOOST",
+      "ok": true,
+      "detail": "26.63 != 26.63"
+    },
+    {
+      "name": "候选 review.forced_by=feedback",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "再次重新识别分数不重复累加",
+      "ok": true,
+      "detail": "26.63 vs 26.63"
+    },
+    {
+      "name": "复用存档批次路径 bad 候选被过滤",
+      "ok": true,
+      "detail": "10@555.9"
+    },
+    {
+      "name": "复用批次其余候选原样保留（数量 -1）",
+      "ok": true,
+      "detail": "28 vs 28"
+    },
+    {
+      "name": "复用批次仍带 scorer 口径",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "pipeline 开启时仍产出候选",
+      "ok": true,
+      "detail": "n=29"
+    },
+    {
+      "name": "pipeline 路径 bad 候选被剔除",
+      "ok": true,
+      "detail": "14@795.9"
+    },
+    {
+      "name": "pipeline 统计 feedback_applied 含 bad",
+      "ok": true,
+      "detail": "{'applied': 1, 'good': 0, 'bad': 1, 'dropped': 1}"
+    },
+    {
+      "name": "pipeline 统计 final_count 与返回一致",
+      "ok": true,
+      "detail": "28"
+    }
+  ],
+  "passed": 17,
+  "failed": 0
+}

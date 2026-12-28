@@ -1,0 +1,10 @@
+# 与便携包 runtime/Lib/site-packages 内的实测版本一致（Python 3.13）
+fastapi==0.162.0
+uvicorn==0.54.0
+pillow==13.0.0
+python-multipart==0.0.33
+rapidocr-onnxruntime==1.2.3
+pywebview==6.2.1
+pythonnet==3.2.1
+proxy_tools==0.1.0
+bottle==0.13.5

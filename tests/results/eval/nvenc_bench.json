@@ -1,0 +1,89 @@
+{
+  "when": "2026-12-23 11:42:19",
+  "ffmpeg_version": "ffmpeg version 6.1.1-essentials_build-www.gyan.dev Copyright (c) 2000-2023 the FFmpeg developers",
+  "h264_nvenc_listed": true,
+  "source": {
+    "path": "D:\\阿里云盘下载\\12\\12-21-27\\When Nola Left Briar Hollow 2\\When Nola Left Briar Hollow 2\\1.mp4",
+    "selection": "nola_default",
+    "exists": true,
+    "duration_secs": 127.01,
+    "size_bytes": 30704287
+  },
+  "clip": {
+    "start": 10.0,
+    "dur": 12.0
+  },
+  "x264": {
+    "ok": true,
+    "wall_secs": 0.71,
+    "bytes": 2066120,
+    "bitrate_kbps": 1377.4,
+    "fps": 422.4,
+    "cmd_video_args": [
+      "-c:v",
+      "libx264",
+      "-preset",
+      "veryfast",
+      "-crf",
+      "20",
+      "-pix_fmt",
+      "yuv420p",
+      "-profile:v",
+      "high"
+    ],
+    "stderr_tail": "  1.9% 14.5%  2.3%  P16..4: 27.8% 12.6%  8.6%  0.0%  0.0%    skip:32.3%\r\n[libx264 @ 000002a452b73d40] mb B  I16..4:  0.4%  2.9%  0.1%  B16..8: 12.5%  2.5%  0.3%  direct: 2.2%  skip:79.2%  L0:42.4% L1:46.6% BI:11.0%\r\n[libx264 @ 000002a452b73d40] 8x8 transform intra:76.9% inter:46.1%\r\n[libx264 @ 000002a452b73d40] coded y,uvDC,uvAC intra: 66.7% 43.7% 5.1% inter: 6.2% 6.8% 0.0%\r\n[libx264 @ 000002a452b73d40] i16 v,h,dc,p: 29% 24% 23% 24%\r\n[libx264 @ 000002a452b73d40] i8 v,h,dc,ddl,ddr,vr,hd,vl,hu: 24% 22% 14%  5%  8%  8%  7%  7%  6%\r\n[libx264 @ 000002a452b73d40] i4 v,h,dc,ddl,ddr,vr,hd,vl,hu: 26% 20% 11%  6%  9%  8%  7%  7%  5%\r\n[libx264 @ 000002a452b73d40] i8c dc,h,v,p: 54% 21% 21%  4%\r\n[libx264 @ 000002a452b73d40] Weighted P-Frames: Y:11.4% UV:5.7%\r\n[libx264 @ 000002a452b73d40] kb/s:1373.99\r\n",
+    "frames": 300,
+    "speed_x": 19.8,
+    "fps_reported": 0.0,
+    "returncode": 0
+  },
+  "nvenc": {
+    "ok": true,
+    "wall_secs": 0.888,
+    "bytes": 3171079,
+    "bitrate_kbps": 2114.1,
+    "fps": 337.7,
+    "cmd_video_args": [
+      "-c:v",
+      "h264_nvenc",
+      "-preset",
+      "p4",
+      "-rc",
+      "vbr",
+      "-cq",
+      "23",
+      "-pix_fmt",
+      "yuv420p"
+    ],
+    "stderr_tail": "16.100\r\n  Stream #0:0(und): Video: h264 (Main) (avc1 / 0x31637661), yuv420p(tv, bt709, progressive), 720x1280 [SAR 1:1 DAR 9:16], q=2-31, 25 fps, 12800 tbn (default)\r\n    Metadata:\r\n      handler_name    : VideoHandler\r\n      vendor_id       : [0][0][0][0]\r\n      encoder         : Lavc60.31.102 h264_nvenc\r\n    Side data:\r\n      cpb: bitrate max/min/avg: 0/0/0 buffer size: 0 vbv_delay: N/A\r\nframe=    0 fps=0.0 q=0.0 size=       0kB time=N/A bitrate=N/A speed=N/A    \rframe=  192 fps=0.0 q=20.0 size=    1280kB time=00:00:07.56 bitrate=1387.1kbits/s speed=13.6x    \r[out#0/mp4 @ 000001c78c4c5980] video:3092kB audio:0kB subtitle:0kB other streams:0kB global headers:0kB muxing overhead: 0.143532%\r\nframe=  300 fps=0.0 q=16.0 Lsize=    3097kB time=00:00:11.84 bitrate=2142.6kbits/s speed=15.8x    \r\n",
+    "frames": 300,
+    "speed_x": 15.8,
+    "fps_reported": 0.0,
+    "returncode": 0,
+    "profile": "p4+vbr+cq23"
+  },
+  "nvenc_attempts": [
+    {
+      "profile": "p4+vbr+cq23",
+      "ok": true,
+      "returncode": 0,
+      "stderr_tail": "   0 fps=0.0 q=0.0 size=       0kB time=N/A bitrate=N/A speed=N/A    \rframe=  192 fps=0.0 q=20.0 size=    1280kB time=00:00:07.56 bitrate=1387.1kbits/s speed=13.6x    \r[out#0/mp4 @ 000001c78c4c5980] video:3092kB audio:0kB subtitle:0kB other streams:0kB global headers:0kB muxing overhead: 0.143532%\r\nframe=  300 fps=0.0 q=16.0 Lsize=    3097kB time=00:00:11.84 bitrate=2142.6kbits/s speed=15.8x    \r\n"
+    }
+  ],
+  "ssim_vs_source": {
+    "x264": 0.990564,
+    "nvenc": 0.991889
+  },
+  "vmaf": {
+    "status": "ok",
+    "vmaf": 97.954657
+  },
+  "criteria": {
+    "nvenc_available": true,
+    "wall_shorter": false,
+    "ssim_gap_le_0.02": true,
+    "bitrate_diff_pct_le_15": false
+  },
+  "recommend_p1_nvenc": false,
+  "note": "判据：NVENC 墙钟更短、SSIM 差距 ≤0.02、码率偏差 ≤15% 才建议进入 P1 正式改造。"
+}

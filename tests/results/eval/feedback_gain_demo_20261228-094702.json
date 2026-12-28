@@ -1,0 +1,455 @@
+{
+  "when": "2026-12-28 09:47:02",
+  "label_source": "synthetic_demo",
+  "labels_file": null,
+  "project": {
+    "path": "E:\\顺剪\\顺剪工作台_最终版_便携_20261105-0955\\drama-remix\\projects\\The Ultimate Doomsday Heiress.json",
+    "name": "The Ultimate Doomsday Heiress",
+    "mtime": "2026-12-25 10:45:15"
+  },
+  "config": {
+    "fresh": true,
+    "reuse_archive": false,
+    "hook_limit": 100,
+    "top_ks": [
+      10,
+      20,
+      50,
+      100
+    ],
+    "feedback_entries": 12
+  },
+  "baseline": {
+    "pool_count": 100,
+    "pipeline": {
+      "enabled": false
+    }
+  },
+  "intervention": {
+    "pool_count": 94,
+    "pipeline": {
+      "enabled": false,
+      "feedback_applied": {
+        "applied": 12,
+        "good": 6,
+        "bad": 6,
+        "dropped": 6
+      }
+    }
+  },
+  "enforcement": {
+    "bad_total": 6,
+    "bad_in_baseline_pool": 6,
+    "bad_removed": 6,
+    "bad_removed_rate": 1.0,
+    "bad_persisted": 0,
+    "bad_absent_before": 0,
+    "good_total": 6,
+    "good_in_baseline_pool": 6,
+    "good_kept": 6,
+    "good_kept_rate": 1.0,
+    "good_missing_after": 0,
+    "good_absent_before_unrecoverable": 0,
+    "good_boost_delta_observed": {
+      "n": 6,
+      "min": 1.0,
+      "max": 1.0,
+      "mean": 1.0,
+      "median": 1.0,
+      "p50": 1.0,
+      "p90": 1.0,
+      "p95": 1.0,
+      "p99": 1.0
+    },
+    "expected_good_boost": 1.0
+  },
+  "ranking": {
+    "order_note": "actual_* 是 analyze 返回的生产顺序（有反馈时 gate 会全池按分重排）；normalized_* 是 before/after 统一按 (-score,g0) 重排后的同口径排名，其前后差异只反映反馈造成的分数与成员变化。",
+    "good_before_actual": {
+      "n": 6,
+      "rank": {
+        "n": 6,
+        "min": 1.0,
+        "max": 11.0,
+        "mean": 6.0,
+        "median": 6.0,
+        "p50": 6.0,
+        "p90": 10.0,
+        "p95": 10.5,
+        "p99": 10.9
+      },
+      "mean_reciprocal_rank": 0.313
+    },
+    "good_after_actual": {
+      "n": 6,
+      "rank": {
+        "n": 6,
+        "min": 1.0,
+        "max": 14.0,
+        "mean": 6.333,
+        "median": 5.5,
+        "p50": 5.5,
+        "p90": 12.0,
+        "p95": 13.0,
+        "p99": 13.8
+      },
+      "mean_reciprocal_rank": 0.3397
+    },
+    "good_before_normalized": {
+      "n": 6,
+      "rank": {
+        "n": 6,
+        "min": 1.0,
+        "max": 27.0,
+        "mean": 10.833,
+        "median": 9.5,
+        "p50": 9.5,
+        "p90": 21.5,
+        "p95": 24.25,
+        "p99": 26.45
+      },
+      "mean_reciprocal_rank": 0.3072
+    },
+    "good_after_normalized": {
+      "n": 6,
+      "rank": {
+        "n": 6,
+        "min": 1.0,
+        "max": 14.0,
+        "mean": 6.333,
+        "median": 5.5,
+        "p50": 5.5,
+        "p90": 12.0,
+        "p95": 13.0,
+        "p99": 13.8
+      },
+      "mean_reciprocal_rank": 0.3397
+    },
+    "bad_before_actual": {
+      "n": 6,
+      "rank": {
+        "n": 6,
+        "min": 2.0,
+        "max": 12.0,
+        "mean": 7.0,
+        "median": 7.0,
+        "p50": 7.0,
+        "p90": 11.0,
+        "p95": 11.5,
+        "p99": 11.9
+      },
+      "mean_reciprocal_rank": 0.2042
+    },
+    "bad_before_normalized": {
+      "n": 6,
+      "rank": {
+        "n": 6,
+        "min": 5.0,
+        "max": 31.0,
+        "mean": 17.5,
+        "median": 17.0,
+        "p50": 17.0,
+        "p90": 29.5,
+        "p95": 30.25,
+        "p99": 30.85
+      },
+      "mean_reciprocal_rank": 0.0957
+    }
+  },
+  "topk": [
+    {
+      "before": {
+        "k": 10,
+        "pool_size": 100,
+        "labeled_good": 5,
+        "labeled_bad": 5,
+        "unlabeled": 0,
+        "labeled_precision": 0.5,
+        "labeled_coverage": 1.0,
+        "good_recall_against_all_good_labels": 0.8333
+      },
+      "after": {
+        "k": 10,
+        "pool_size": 94,
+        "labeled_good": 5,
+        "labeled_bad": 0,
+        "unlabeled": 5,
+        "labeled_precision": 1.0,
+        "labeled_coverage": 0.5,
+        "good_recall_against_all_good_labels": 0.8333
+      }
+    },
+    {
+      "before": {
+        "k": 20,
+        "pool_size": 100,
+        "labeled_good": 6,
+        "labeled_bad": 6,
+        "unlabeled": 8,
+        "labeled_precision": 0.5,
+        "labeled_coverage": 0.6,
+        "good_recall_against_all_good_labels": 1.0
+      },
+      "after": {
+        "k": 20,
+        "pool_size": 94,
+        "labeled_good": 6,
+        "labeled_bad": 0,
+        "unlabeled": 14,
+        "labeled_precision": 1.0,
+        "labeled_coverage": 0.3,
+        "good_recall_against_all_good_labels": 1.0
+      }
+    },
+    {
+      "before": {
+        "k": 50,
+        "pool_size": 100,
+        "labeled_good": 6,
+        "labeled_bad": 6,
+        "unlabeled": 38,
+        "labeled_precision": 0.5,
+        "labeled_coverage": 0.24,
+        "good_recall_against_all_good_labels": 1.0
+      },
+      "after": {
+        "k": 50,
+        "pool_size": 94,
+        "labeled_good": 6,
+        "labeled_bad": 0,
+        "unlabeled": 44,
+        "labeled_precision": 1.0,
+        "labeled_coverage": 0.12,
+        "good_recall_against_all_good_labels": 1.0
+      }
+    },
+    {
+      "before": {
+        "k": 100,
+        "pool_size": 100,
+        "labeled_good": 6,
+        "labeled_bad": 6,
+        "unlabeled": 88,
+        "labeled_precision": 0.5,
+        "labeled_coverage": 0.12,
+        "good_recall_against_all_good_labels": 1.0
+      },
+      "after": {
+        "k": 94,
+        "pool_size": 94,
+        "labeled_good": 6,
+        "labeled_bad": 0,
+        "unlabeled": 88,
+        "labeled_precision": 1.0,
+        "labeled_coverage": 0.0638,
+        "good_recall_against_all_good_labels": 1.0
+      }
+    }
+  ],
+  "pool_diff": {
+    "before_count": 100,
+    "after_count": 94,
+    "removed_by_key_count": 6,
+    "added_by_key_count": 0,
+    "before_only_sample": [
+      "13@1409.9",
+      "1@78.6",
+      "29@2717.3",
+      "2@135.6",
+      "3@282.2",
+      "3@310.7"
+    ],
+    "after_only_sample": []
+  },
+  "boundary": {
+    "corrected_starts": 0,
+    "start_mae_sec": null,
+    "corrected_ends": 0,
+    "end_mae_sec": null,
+    "consumed_by_feedback_loop": false,
+    "note": "当前反馈闭环只按 key 做 keep/drop/提权，不消费人工边界修正；这里仅记录边界 MAE，供后续边界校准能力使用。"
+  },
+  "conclusions": [
+    "bad 裁决执行：基线池中的 6 条坏钩子，反馈后剔除 6 条（100%），残留 0 条。",
+    "good 裁决执行：基线池中的 6 条好钩子，反馈后保留 6 条（100%），实测提权 delta 分布 {'n': 6, 'min': 1.0, 'max': 1.0, 'mean': 1.0, 'median': 1.0, 'p50': 1.0, 'p90': 1.0, 'p95': 1.0, 'p99': 1.0}（期望 +1.0）。",
+    "good 同口径归一化平均排名（统一按 -score,g0 排序）：10.833 → 6.333（数值越小越靠前）；生产顺序平均排名：6.0 → 6.333（后者含 gate 全池重排的口径切换，不能单独归因于反馈）。",
+    "Top10 已标注子集精度：0.5 → 1.0（覆盖 1.0 → 0.5，分母仅含已标注条目）。"
+  ],
+  "caveats": [
+    "实例级干预回放：反馈只对标注 key 生效，不代表对未标注 / 跨集候选的泛化效果。",
+    "未标注候选不计为负例；labeled_precision 只在 Top-K 中“已被人工标注”的子集上计算。",
+    "good 反馈不能召回从未进入候选池的 key（见 good_absent_before_unrecoverable）。",
+    "全部标签同时用于干预与评估，存在同集评估口径；如需泛化结论需跨项目 / 跨集留出标签。",
+    "人工边界修正（human_g0/g1）当前不参与反馈裁决。"
+  ],
+  "per_label": [
+    {
+      "key": "23@2180.3",
+      "verdict": "good",
+      "ep": 23,
+      "before_rank": 1,
+      "after_rank": 1,
+      "before_norm_rank": 1,
+      "after_norm_rank": 1,
+      "before_score": 23.79,
+      "after_score": 24.79,
+      "score_delta": 1.0,
+      "text": "Yes, what can I'do for you? A lot actually I'd like to place a massive catering order for pickup tomorrow morning before",
+      "outcome": "kept"
+    },
+    {
+      "key": "3@282.2",
+      "verdict": "bad",
+      "ep": 3,
+      "before_rank": 2,
+      "after_rank": null,
+      "before_norm_rank": 7,
+      "after_norm_rank": null,
+      "before_score": 16.5,
+      "after_score": null,
+      "score_delta": null,
+      "text": "It's supposed to be my early birthday gift. Oh... I was actually worried you might not like what I prepared. What do you",
+      "outcome": "removed"
+    },
+    {
+      "key": "1@19.6",
+      "verdict": "good",
+      "ep": 1,
+      "before_rank": 3,
+      "after_rank": 6,
+      "before_norm_rank": 13,
+      "after_norm_rank": 6,
+      "before_score": 15.52,
+      "after_score": 16.52,
+      "score_delta": 1.0,
+      "text": "why are you doing this? Because you wouldn't get out of my way.",
+      "outcome": "kept"
+    },
+    {
+      "key": "2@135.6",
+      "verdict": "bad",
+      "ep": 2,
+      "before_rank": 4,
+      "after_rank": null,
+      "before_norm_rank": 8,
+      "after_norm_rank": null,
+      "before_score": 16.34,
+      "after_score": null,
+      "score_delta": null,
+      "text": "Oh my God... Oh my God... W...Why am I crying?",
+      "outcome": "removed"
+    },
+    {
+      "key": "30@2790.8",
+      "verdict": "good",
+      "ep": 30,
+      "before_rank": 5,
+      "after_rank": 2,
+      "before_norm_rank": 2,
+      "after_norm_rank": 2,
+      "before_score": 20.99,
+      "after_score": 21.99,
+      "score_delta": 1.0,
+      "text": "The Harington corporate shares are pristine! My father left them explicitly to that ungrateful brat! How dare they claim",
+      "outcome": "kept"
+    },
+    {
+      "key": "3@310.7",
+      "verdict": "bad",
+      "ep": 3,
+      "before_rank": 6,
+      "after_rank": null,
+      "before_norm_rank": 5,
+      "after_norm_rank": null,
+      "before_score": 17.76,
+      "after_score": null,
+      "score_delta": null,
+      "text": "What is it? I can't tell you yet. You'll just have to wait until I get home. Okay! But don't forget the shares, Joanna. ",
+      "outcome": "removed"
+    },
+    {
+      "key": "6@736.8",
+      "verdict": "good",
+      "ep": 6,
+      "before_rank": 7,
+      "after_rank": 14,
+      "before_norm_rank": 27,
+      "after_norm_rank": 14,
+      "before_score": 14.11,
+      "after_score": 15.11,
+      "score_delta": 1.0,
+      "text": "Then you'll know I'm telling the truth. Folks, we have an electrical shortage at our scheduled gate, at our scheduled ga",
+      "outcome": "kept"
+    },
+    {
+      "key": "13@1409.9",
+      "verdict": "bad",
+      "ep": 13,
+      "before_rank": 8,
+      "after_rank": null,
+      "before_norm_rank": 28,
+      "after_norm_rank": null,
+      "before_score": 13.99,
+      "after_score": null,
+      "score_delta": null,
+      "text": "Alice!? She's back already!? F**k!",
+      "outcome": "removed"
+    },
+    {
+      "key": "14@1445.9",
+      "verdict": "good",
+      "ep": 14,
+      "before_rank": 9,
+      "after_rank": 5,
+      "before_norm_rank": 6,
+      "after_norm_rank": 5,
+      "before_score": 16.79,
+      "after_score": 17.79,
+      "score_delta": 1.0,
+      "text": "I'm sorry, Alice. I'll make it up to you. You better. So they were already close before the apocalypse? Besides, Besides",
+      "outcome": "kept"
+    },
+    {
+      "key": "29@2717.3",
+      "verdict": "bad",
+      "ep": 29,
+      "before_rank": 10,
+      "after_rank": null,
+      "before_norm_rank": 26,
+      "after_norm_rank": null,
+      "before_score": 14.44,
+      "after_score": null,
+      "score_delta": null,
+      "text": "Is that okay with you? No problem, boss! Honestly, I might pack up and get out there sooner than you think. Perfect, I'l",
+      "outcome": "removed"
+    },
+    {
+      "key": "8@877.9",
+      "verdict": "good",
+      "ep": 8,
+      "before_rank": 11,
+      "after_rank": 10,
+      "before_norm_rank": 16,
+      "after_norm_rank": 10,
+      "before_score": 14.89,
+      "after_score": 15.89,
+      "score_delta": 1.0,
+      "text": "never told them the truth My blood activated it.",
+      "outcome": "kept"
+    },
+    {
+      "key": "1@78.6",
+      "verdict": "bad",
+      "ep": 1,
+      "before_rank": 12,
+      "after_rank": null,
+      "before_norm_rank": 31,
+      "after_norm_rank": null,
+      "before_score": 13.9,
+      "after_score": null,
+      "score_delta": null,
+      "text": "W...What? W...What?",
+      "outcome": "removed"
+    }
+  ]
+}

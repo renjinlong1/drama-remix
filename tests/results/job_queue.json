@@ -1,0 +1,131 @@
+{
+ "total": 25,
+ "failed": 0,
+ "checks": [
+  {
+   "name": "第一个任务立即 running",
+   "ok": true,
+   "detail": "running"
+  },
+  {
+   "name": "后续任务排队",
+   "ok": true,
+   "detail": "('queued', 'queued')"
+  },
+  {
+   "name": "排队位次递增",
+   "ok": true,
+   "detail": "(1, 2)"
+  },
+  {
+   "name": "active_id 指向第一个",
+   "ok": true,
+   "detail": "1a2bbc303c1-1"
+  },
+  {
+   "name": "三个任务全部完成",
+   "ok": true,
+   "detail": "['done', 'done', 'done']"
+  },
+  {
+   "name": "严格按 FIFO 执行",
+   "ok": true,
+   "detail": "['a', 'b', 'c']"
+  },
+  {
+   "name": "发布回调依次切到 b、c",
+   "ok": true,
+   "detail": "['1a2bbc303c1-1', '1a2bbc303c1-2', '1a2bbc303c1-3']"
+  },
+  {
+   "name": "current 空闲时返回最近任务",
+   "ok": true,
+   "detail": "1a2bbc303c1-3"
+  },
+  {
+   "name": "订阅者收到 b 的完成事件",
+   "ok": true,
+   "detail": "['running', 'done']"
+  },
+  {
+   "name": "订阅者不串到别的任务",
+   "ok": true,
+   "detail": "['1a2bbc303c1-2']"
+  },
+  {
+   "name": "排队中取消不影响当前任务",
+   "ok": true,
+   "detail": "1a2bbc30420-1"
+  },
+  {
+   "name": "取消后排队位次重排",
+   "ok": true,
+   "detail": "1"
+  },
+  {
+   "name": "初始无活动任务",
+   "ok": true,
+   "detail": "None"
+  },
+  {
+   "name": "第二个任务进入排队",
+   "ok": true,
+   "detail": "queued"
+  },
+  {
+   "name": "排队中不暴露暂停/取消",
+   "ok": true,
+   "detail": "False"
+  },
+  {
+   "name": "排队事件也带 id/位次",
+   "ok": true,
+   "detail": "1"
+  },
+  {
+   "name": "两个任务依次完成",
+   "ok": true,
+   "detail": "done"
+  },
+  {
+   "name": "执行顺序 FIFO",
+   "ok": true,
+   "detail": "[1, 2]"
+  },
+  {
+   "name": "第一个任务结果独立",
+   "ok": true,
+   "detail": "{'n': 1}"
+  },
+  {
+   "name": "第二个任务结果独立",
+   "ok": true,
+   "detail": "{'n': 2}"
+  },
+  {
+   "name": "导出任务开始执行后可暂停/取消",
+   "ok": true,
+   "detail": "True"
+  },
+  {
+   "name": "完成后队列空闲",
+   "ok": true,
+   "detail": "None"
+  },
+  {
+   "name": "STATE job 指向最近完成的第二个任务",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "job 接口可按 id 查询",
+   "ok": true,
+   "detail": "{'id': '1a2bbc30673-1', 'kind': 'scan', 'state': 'done', 'progress': 100, 'phase': 'done', 'msg': '完成', 'result': {'n': 1}, 't0': 1798446450.291356, 'paused': False, 'cancel_requested': False, 'cancel_supported': False, 'started': 1798446450.291356, 'project': ''}"
+  },
+  {
+   "name": "对外快照不含内部字段",
+   "ok": true,
+   "detail": "['id', 'kind', 'state', 'progress', 'phase', 'msg', 'result', 't0', 'paused', 'cancel_requested', 'cancel_supported', 'project', 'started']"
+  }
+ ]
+}
