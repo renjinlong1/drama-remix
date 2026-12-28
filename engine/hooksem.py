@@ -86,6 +86,32 @@ def enabled(cfg) -> bool:
     return True
 
 
+def subcfg(cfg, name: str, default=None):
+    """读取 hook_semantic 下的可选子配置；None=未设置，False=显式关闭。"""
+    if not isinstance(cfg, dict):
+        return default
+    v = cfg.get(name)
+    if v is None:
+        return default
+    return v
+
+
+def subopt(cfg, name: str, key: str, default, lo=None, hi=None, cast=float):
+    """子配置里的数值项，越界 / 脏值回落到 default。"""
+    sub = subcfg(cfg, name, {})
+    if not isinstance(sub, dict) or key not in sub:
+        return default
+    try:
+        v = cast(sub[key])
+    except (TypeError, ValueError):
+        return default
+    if lo is not None:
+        v = max(lo, v)
+    if hi is not None:
+        v = min(hi, v)
+    return v
+
+
 def _cfg_get(cfg, key: str, env: str, default=""):
     if isinstance(cfg, dict) and cfg.get(key):
         return cfg[key]
@@ -139,37 +165,24 @@ def _norm(results: list, n: int) -> list[dict]:
     return out
 
 
-def score_candidates(cands: list[dict], judge: Judge | None = None,
-                     cfg=None, weight: float = MAX_WEIGHT,
-                     progress=None) -> dict:
-    """给候选开场台词打语义分，写回 _sem；只加排序分，不动类型判定。
+def score_texts(texts: list[str], judge: Judge | None, cfg=None, *,
+                strict: bool = False, progress=None) -> tuple[list[dict], dict]:
+    """台词文本级语义打分：共享缓存 + 分批请求 + 失败降级。
 
-    返回统计 dict，便于前端展示"语义复判：命中 N 条 / 缓存 M 条"。
+    供主池复判（score_candidates）、复核层适配（as_review_judge）与
+    语义独立候选源（analyze.find_semantic_candidates）共用同一份缓存，
+    避免同一句台词被联网打分多次。strict=True 时异常向上抛，交给调用方降级。
     """
     stat = {"enabled": bool(judge), "judged": 0, "cached": 0,
             "failed": 0, "batches": 0}
-    if not judge or not cands:
-        return stat
-
-    # 只对有台词的候选打分；按现有分数取前 max_batch 条。
-    # 旧版 MAX_BATCH=60 只覆盖 15% 的有台词候选，规则层低分的强钩子 AI 看不到；
-    # 放大到全池后按 JUDGE_CHUNK 分批请求，单次 token 可控、失败按批隔离。
-    max_batch = MAX_BATCH
-    if isinstance(cfg, dict) and cfg.get("max_batch"):
-        try:
-            max_batch = max(1, min(2000, int(cfg["max_batch"])))
-        except (TypeError, ValueError):
-            pass
-    pool = [c for c in cands if (c.get("_focus") or c.get("text") or "").strip()]
-    pool.sort(key=lambda c: -float(c.get("score") or 0.0))
-    pool = pool[:max_batch]
-    if not pool:
-        return stat
+    blank = {"score": 0.0, "tags": [], "note": ""}
+    if not judge or not texts:
+        return [dict(blank) for _ in texts], stat
 
     sig = signature_of(cfg)
     cache = _load_cache()
-    texts = [(c.get("_focus") or c.get("text") or "").strip()[:180] for c in pool]
-    keys = [_cache_key(t, sig) for t in texts]
+    clean = [str(t or "").strip()[:180] for t in texts]
+    keys = [_cache_key(t, sig) for t in clean]
     dirty = False
 
     for start in range(0, len(keys), JUDGE_CHUNK):
@@ -178,24 +191,62 @@ def score_candidates(cands: list[dict], judge: Judge | None = None,
         if fresh_idx:
             stat["batches"] += 1
             try:
-                results = judge([texts[i] for i in fresh_idx])
-                results = _norm(results, len(fresh_idx))
+                results = _norm(judge([clean[i] for i in fresh_idx]), len(fresh_idx))
                 for j, i in enumerate(fresh_idx):
                     cache[keys[i]] = results[j]
                 stat["judged"] += len(fresh_idx)
                 dirty = True
             except Exception:  # noqa: BLE001  失败降级：这批记 0，其余批不受影响
+                if strict:
+                    raise
                 stat["failed"] += len(fresh_idx)
                 for i in fresh_idx:
-                    cache[keys[i]] = {"score": 0.0, "tags": [], "note": ""}
+                    cache[keys[i]] = dict(blank)
                 dirty = True
         stat["cached"] += len(chunk) - len(fresh_idx)
     if dirty:
         _save_cache(cache)
+    out = [dict(cache.get(k) or blank) for k in keys]
+    if progress:
+        progress(f"语义复判：新判 {stat['judged']} / 缓存 {stat['cached']} / 批 {stat['batches']}")
+    return out, stat
+
+
+def score_candidates(cands: list[dict], judge: Judge | None = None,
+                     cfg=None, weight: float = MAX_WEIGHT,
+                     progress=None) -> dict:
+    """给候选开场台词打语义分，写回 _sem；只加排序分，不动类型判定。
+
+    带 _sem_from_proposal 标记的候选（语义独立候选源已打分）跳过，避免重复加分。
+    返回统计 dict，便于前端展示"语义复判：命中 N 条 / 缓存 M 条"。
+    """
+    stat = {"enabled": bool(judge), "judged": 0, "cached": 0,
+            "failed": 0, "batches": 0}
+    if not judge or not cands:
+        return stat
+
+    # 只对有台词、且尚未打过语义分的候选打分；按现有分数取前 max_batch 条。
+    # 旧版 MAX_BATCH=60 只覆盖 15% 的有台词候选，规则层低分的强钩子 AI 看不到；
+    # 放大到全池后按 JUDGE_CHUNK 分批请求，单次 token 可控、失败按批隔离。
+    max_batch = MAX_BATCH
+    if isinstance(cfg, dict) and cfg.get("max_batch"):
+        try:
+            max_batch = max(1, min(2000, int(cfg["max_batch"])))
+        except (TypeError, ValueError):
+            pass
+    pool = [c for c in cands
+            if not c.get("_sem_from_proposal")
+            and (c.get("_focus") or c.get("text") or "").strip()]
+    pool.sort(key=lambda c: -float(c.get("score") or 0.0))
+    pool = pool[:max_batch]
+    if not pool:
+        return stat
+
+    texts = [(c.get("_focus") or c.get("text") or "").strip()[:180] for c in pool]
+    results, stat = score_texts(texts, judge, cfg)
 
     # 写回候选：语义分只作排序加成与可解释字段
-    for c, k in zip(pool, keys):
-        r = cache.get(k) or {"score": 0.0, "tags": [], "note": ""}
+    for c, r in zip(pool, results):
         s = float(r.get("score", 0.0))
         sem = {"score": round(s, 3), "tags": r.get("tags", []),
                "note": r.get("note", "")}
@@ -217,29 +268,13 @@ def as_review_judge(judge: Judge | None, cfg=None) -> Judge | None:
     """
     if judge is None:
         return None
-    sig = signature_of(cfg)
 
     def adapted(lines: list[str]) -> list[dict]:
-        cache = _load_cache()
-        keys = [_cache_key(str(t or "").strip(), sig) for t in lines]
-        fresh = [i for i, k in enumerate(keys) if k not in cache]
-        if fresh:
-            try:
-                results = _norm(judge([str(lines[i] or "").strip() for i in fresh]), len(fresh))
-                for j, i in enumerate(fresh):
-                    cache[keys[i]] = results[j]
-                _save_cache(cache)
-            except Exception:  # noqa: BLE001 由 review() 统一降级
-                raise
-        out = []
-        for k in keys:
-            try:
-                s = max(0.0, min(1.0, float((cache.get(k) or {}).get("score", 0.0))))
-            except (TypeError, ValueError):
-                s = 0.0
-            s = round(s, 3)
-            out.append({"curiosity": s, "impact": s, "info": s})
-        return out
+        # strict=True：judge 异常向上抛，交给 hookreview.review 统一降级本地代理
+        results, _ = score_texts([str(t or "") for t in lines], judge, cfg, strict=True)
+        return [{"curiosity": round(float(r.get("score", 0.0)), 3),
+                 "impact": round(float(r.get("score", 0.0)), 3),
+                 "info": round(float(r.get("score", 0.0)), 3)} for r in results]
 
     return adapted
 

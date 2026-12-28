@@ -1004,6 +1004,28 @@ TYPE_THRESH = {"energy": 0.55, "action": 0.42, "dialog": 0.35, "reveal": 0.34,
                "intimacy": 0.50, "suspense": 0.34, "tension": 0.36,
                "performance": 0.38}
 
+# P2-2 语义类型升级映射：仅当语义分达线且规则层判为 generic 时启用，
+# 依 judge 返回的 tags/note 推断具体类型；默认关闭，不影响 v4/v5 原判定。
+_SEM_TYPE_RULES = (
+    ("performance", ("反讽", "打脸", "对峙", "逼问", "威胁", "摊牌", "权力", "压制",
+                     "sarcas", "confront", "threat", "power")),
+    ("reveal", ("身份", "真相", "反转", "揭晓", "reveal", "secret", "identity")),
+    ("suspense", ("悬念", "戛然而止", "信息缺口", "suspense", "cliffhanger")),
+    ("tension", ("情绪", "暗流", "隐忍", "悲", "痛", "求", "emotion", "grief", "plead")),
+)
+
+
+def _sem_type_from_tags(sem: dict | None) -> str:
+    """语义标签 → 候选主类型；无明确线索时落到情感张力。"""
+    sem = sem if isinstance(sem, dict) else {}
+    words = " ".join([str(t) for t in (sem.get("tags") or [])]
+                     + [str(sem.get("note") or "")]).lower()
+    for typ, keys in _SEM_TYPE_RULES:
+        if any(k.lower() in words for k in keys):
+            return typ
+    return "tension"
+
+
 # 识别口径版本号：改了词库 / 阈值 / 权重就往上加一位，
 # 存进 hook_meta，排查"同一条候选为什么和上次不一样"时能对上版本。
 # tension-v5：在 v4 基础上补四类"本地动态信号"（爆发突增 / 动态范围 /
@@ -1093,7 +1115,9 @@ def _pct(values: list[float], q: float, default: float) -> float:
 
 
 def classify_candidate(c: dict, *, conflict_words: set, reveal_words: set,
-                       ep_count: int, thresholds: dict | None = None) -> dict:
+                       ep_count: int, thresholds: dict | None = None,
+                       sem_type_upgrade: bool = False,
+                       sem_type_line: float = 0.75) -> dict:
     """给一条候选补齐类型、证据、质量与排序字段（原地修改并返回）。
 
     **代理判定声明**：只用现有低层信号（台词命中、画面/声音冲击、情绪词、
@@ -1256,6 +1280,20 @@ def classify_candidate(c: dict, *, conflict_words: set, reveal_words: set,
             and susp_ctx < 0.2 and motion < 0.3 and intensity < 0.3):
         generic = True
 
+    # P2-2：语义分达线且规则层判为过场时，允许按语义标签升级为具体类型，
+    # 解除 generic 的 0.72 衰减与「过场沉底」。仅在显式开启时生效，v4 口径强制关闭。
+    sem_s = (float((c.get("_sem") or {}).get("score") or 0.0)
+             if isinstance(c.get("_sem"), dict) else 0.0)
+    sem_upgraded = False
+    if sem_type_upgrade and has_dialog and sem_s >= sem_type_line and generic:
+        primary = _sem_type_from_tags(c.get("_sem"))
+        types = [primary]
+        generic = False
+        sem_upgraded = True
+        strength[primary] = max(
+            strength[primary],
+            min(0.95, max(float(thr.get(primary, 0.5)) + 0.05, 0.55 + 0.35 * sem_s)))
+
     multi = len(types) > 1
     confidence = (0.30 + 0.55 * strength[primary]
                   + (0.08 if multi else 0.0)
@@ -1350,6 +1388,8 @@ def classify_candidate(c: dict, *, conflict_words: set, reveal_words: set,
     sem = c.get("_sem")
     if isinstance(sem, dict) and float(sem.get("score", 0.0)) >= 0.45:
         tags = " / ".join(sem.get("tags") or []) or (sem.get("note") or "语义张力")
+        if sem_upgraded:
+            tags += f"（升级为{TYPE_LABELS.get(primary, primary)}）"
         evidence.append({"kind": "semantic", "strength": float(sem["score"]),
                          "note": "语义复判：" + tags})
     if c.get("at_end"):
@@ -1584,6 +1624,34 @@ def _cap_generic(picked: list[dict], cands: list[dict], goal: int,
             continue
         out.append(c)
         added += 1
+    return out
+
+
+def _ensure_semantic_rescue(picked: list[dict], cands: list[dict],
+                            goal: int, reserve: int) -> list[dict]:
+    """语义高分保送兜底：配额 / 前段密度 / 过场上限可能把保送候选挤掉，
+    在类型轮转之前按语义分补回，最多补到 reserve 条；池满时替换最弱非保送候选。"""
+    if reserve <= 0 or goal <= 0:
+        return picked
+    need = max(0, min(reserve, goal) - sum(1 for c in picked if c.get("_sem_rescue")))
+    if need <= 0:
+        return picked
+    chosen = {id(c) for c in picked}
+    rescue = [c for c in cands if c.get("_sem_rescue") and id(c) not in chosen]
+    rescue.sort(key=lambda c: (-float((c.get("_sem") or {}).get("score") or 0.0),
+                               -c.get("_eff", c["rank_score"]), c["g0"]))
+    out = list(picked)
+    for c in rescue[:need]:
+        if len(out) >= goal:
+            weak = max(range(len(out)), key=lambda i: (
+                bool(out[i].get("_sem_rescue")),
+                float(out[i].get("_eff", out[i]["rank_score"]))))
+            if out[weak].get("_sem_rescue"):
+                break
+            if _overlap_near(c, out[weak]):
+                continue
+            out.pop(weak)
+        out.append(c)
     return out
 
 
@@ -1839,11 +1907,123 @@ def _dyn_signals(win: list[dict], focus: list[dict], prof: dict,
             "cutpace": round(cutpace, 3), "speech": round(speech, 3)}
 
 
+def find_semantic_candidates(beats: list[dict], judge, cfg=None) -> tuple[list[dict], dict]:
+    """P3-1 语义独立候选源：绕过规则层窗口门槛，直接从台词提议高语义钩子。
+
+    规则层只让 dur≥2.6 或命中硬信号的短拍进入候选，且同场戏会被场景簇压成
+    一条；反讽 / 隐含权力压制 / 情绪暗流这类台词往往被整段挡在候选宇宙之外。
+    本函数按集均匀采样 1~3 拍窗口（含短句），用 hooksem 的共享缓存打分，
+    只保留达线的语义候选。默认关闭，需 hook_semantic.proposal 显式开启。
+    """
+    prop = hooksem.subcfg(cfg, "proposal", None)
+    stat = {"enabled": False, "scanned": 0, "scored": 0, "proposed": 0}
+    # 默认关闭：必须显式 proposal=true 或 {"enabled": true} 才启用
+    prop_on = (prop is True or (isinstance(prop, dict) and prop.get("enabled") is True))
+    if not prop_on or judge is None:
+        return [], stat
+    line = hooksem.subopt(cfg, "proposal", "line", 0.75, 0.0, 1.0)
+    max_items = hooksem.subopt(cfg, "proposal", "max_items", 8, 1, 30, cast=int)
+    max_scan = hooksem.subopt(cfg, "proposal", "max_scan", 400, 1, 2000, cast=int)
+    max_dur = hooksem.subopt(cfg, "proposal", "max_dur", 12.0, 2.0, 20.0)
+    stat["enabled"] = True
+
+    by_ep: dict[int, list[int]] = {}
+    for idx, b in enumerate(beats):
+        by_ep.setdefault(int(b["ep"]), []).append(idx)
+    ep_n = max(1, len(by_ep))
+    per_ep = max(1, int(max_scan / ep_n))
+
+    # 按集轮转采样 1~3 拍窗口，按开场焦点文本去重，避免某几集把配额吃光
+    windows: list[dict] = []
+    seen: set[str] = set()
+    for ep in sorted(by_ep):
+        idxs = by_ep[ep]
+        picked_ep = 0
+        for pos, i in enumerate(idxs):
+            if picked_ep >= per_ep or len(windows) >= max_scan:
+                break
+            for take in (1, 2, 3):
+                group = idxs[pos:pos + take]
+                if not group:
+                    continue
+                g0 = float(beats[group[0]]["g0"])
+                g1 = float(beats[group[-1]]["g1"])
+                dur = g1 - g0
+                if dur > max_dur:
+                    break
+                if dur < 2.0:
+                    continue
+                focus = str(beats[group[0]].get("text") or "").strip()
+                if len(focus) < 6 and pos + 1 < len(idxs):
+                    focus = (focus + " " + str(beats[idxs[pos + 1]].get("text") or "").strip()).strip()
+                focus = focus[:180]
+                if not focus or focus in seen:
+                    continue
+                seen.add(focus)
+                text = " ".join(str(beats[k].get("text") or "").strip()
+                                for k in group).strip()
+                if not text:
+                    continue
+                windows.append({
+                    "ep": ep, "g0": g0, "g1": g1, "dur": dur,
+                    "focus": focus, "text": text[:200],
+                    "beats": [beats[k]["id"] for k in group],
+                    "act": max(float(beats[k].get("act") or 0.0) for k in group),
+                    "aud": max(float(beats[k].get("aud") or 0.0) for k in group),
+                    "vis": max(float(beats[k].get("vis") or 0.0) for k in group),
+                })
+                picked_ep += 1
+                break
+    stat["scanned"] = len(windows)
+    if not windows:
+        return [], stat
+
+    results, _ = hooksem.score_texts([w["focus"] for w in windows], judge, cfg)
+    out: list[dict] = []
+    for w, r in zip(windows, results):
+        s = float(r.get("score") or 0.0)
+        if s < line:
+            continue
+        # 短句向前补到 3.0s 以满足 L0 playable，不跨集开头
+        g0, g1 = w["g0"], w["g1"]
+        if g1 - g0 < 3.0:
+            floor = 0.0
+            for b in beats:
+                if int(b["ep"]) == w["ep"] and b["g0"] < g0:
+                    floor = max(floor, float(b["g1"]))
+            g0 = max(floor, g0 - min(3.0 - (g1 - g0), 2.0))
+        out.append({
+            "g0": round(g0, 3), "g1": round(g1, 3),
+            "dur": round(g1 - g0, 3), "ep": w["ep"],
+            "text": w["text"], "_focus": w["focus"],
+            "score": 0.0,                 # 由 find_highlights 按锚点映射
+            "_sem": {"score": round(s, 3), "tags": r.get("tags") or [],
+                     "note": r.get("note") or ""},
+            "semantic_only": True,
+            "_sem_rescue": True,
+            "hits": [], "act": round(w["act"], 2), "susp": 0.0, "intim": 0.0,
+            "at_end": False, "short_strong": False, "kind": "",
+            "beats": w["beats"], "_dyn": None,
+            "_v": round(w["vis"], 3), "_a": 0.0, "_burst": round(w["act"], 3),
+            "_emo": 0.0, "_turn": 0.0, "_confront": 0.0, "_susp_ctx": 0.0,
+            "_vref": 0.0, "_power": False, "_threat": False, "_public": False,
+            "_esc": 0.0, "_vuln": 0.0,
+            "_flags": {}, "_mode": "", "_confpat": False,
+            "_qn": 0, "_impq": False, "_youn": 0,
+            "_emo_sig": [], "_turn_sig": [], "_conf_sig": [], "_susp_sig": [],
+        })
+    out.sort(key=lambda c: (-float((c.get("_sem") or {}).get("score") or 0.0), c["g0"]))
+    out = out[:max_items]
+    stat["proposed"] = len(out)
+    return out, stat
+
+
 def find_highlights(beats: list[dict], top_k: int = 100,
                     min_dur: float = 4.5, max_dur: float = 20.0,
                     min_keep: int = 100, seed: int | None = None,
                     proj: dict | None = None, sem_stat_out: dict | None = None,
                     extra_visual: list[dict] | None = None,
+                    extra_semantic: list[dict] | None = None,
                     visual_reserve: int = 8, type_quota: int = 1,
                     front_eps: int = FRONT_EPS,
                     front_boost: float = FRONT_BOOST,
@@ -2027,6 +2207,21 @@ def find_highlights(beats: list[dict], top_k: int = 100,
             c["_a"] = round(min(2.0, float(c.get("_a") or 0.0) / aud_ref), 3)
             cands.append(c)
 
+    # P3-1 语义独立候选源：由语义模型直接从台词窗口提议，绕过规则层的
+    # 短拍丢弃 / 场景簇去重。与 extra_visual 同样用 P90 锚点映射到同一量纲，
+    # 但保留已打好的 _sem，score_candidates 不会重复加分或联网。
+    if extra_semantic:
+        ds = sorted(c["score"] for c in cands)
+        anchor = max(4.0, ds[min(len(ds) - 1, int(len(ds) * 0.90))] if ds else 12.0)
+        for sc in extra_semantic:
+            c = dict(sc)
+            s = float((c.get("_sem") or {}).get("score") or 0.0)
+            t = min(1.0, max(0.0, (s - 0.5) / 0.5))
+            c["score"] = round(anchor * (0.80 + 0.35 * t), 2)
+            c["semantic_only"] = True
+            c["_sem_from_proposal"] = True
+            cands.append(c)
+
     # 可选 LLM 语义复判（默认关闭）：在 rank_score 计算之前给候选加分，
     # 让"反讽 / 隐含身份 / 情绪暗流"这类规则抓不到的强钩子进入前列。
     # 语义层只改 score 与可解释字段，不改类型判定；任何失败都由 hooksem 内部降级。
@@ -2039,12 +2234,32 @@ def find_highlights(beats: list[dict], top_k: int = 100,
         if isinstance(sem_stat_out, dict):
             sem_stat_out.update(stat)
 
+    # P2-1 语义分进入选择层（默认跟随语义层开启，可用 hook_semantic.selection 关闭/调参）：
+    # P1 只改 score，缺口 >1.14 的弱信号钩子仍进不了池；这里按语义分放大 _eff
+    # 并留出保送名额，让语义高分候选越过入选线。
+    sel_cfg = hooksem.subcfg(sem_cfg, "selection", {})
+    sel_on = (hooksem.enabled(sem_cfg) and sel_cfg is not False
+              and (not isinstance(sel_cfg, dict) or sel_cfg.get("enabled") is not False))
+    sem_boost = hooksem.subopt(sem_cfg, "selection", "boost", 0.5, 0.0, 3.0)
+    sem_line = hooksem.subopt(sem_cfg, "selection", "line", 0.75, 0.0, 1.0)
+    sem_reserve = hooksem.subopt(sem_cfg, "selection", "reserve", 3, 0, 20, cast=int)
+
+    # P2-2：语义类型升级开关（默认关闭，v4 回退锚点强制关闭）
+    tu_cfg = hooksem.subcfg(sem_cfg, "type_upgrade", False)
+    type_upgrade = (hooksem.enabled(sem_cfg) and use_v5 and tu_cfg is not False
+                    and (not isinstance(tu_cfg, dict) or tu_cfg.get("enabled", True) is not False))
+    type_line = hooksem.subopt(sem_cfg, "type_upgrade", "line", 0.75, 0.0, 1.0)
+
     # 统一补齐类型 / 证据 / 质量 / 排序分；不合格的直接挡在门外（L0 轻量门槛）
     ep_count = len({c["ep"] for c in cands}) or 1
     kept_cands = []
     for c in cands:
         classify_candidate(c, conflict_words=LEX_CONFLICT,
-                           reveal_words=LEX_REVEAL, ep_count=ep_count)
+                           reveal_words=LEX_REVEAL, ep_count=ep_count,
+                           # P3-1 纯语义候选源本身没有低层信号，必须走语义类型升级
+                           sem_type_upgrade=(type_upgrade or bool(c.get("semantic_only")))
+                           and use_v5,
+                           sem_type_line=type_line)
         # 旧的 kind 只剩兼容用途：一律从主类型映射，避免两套标签互相打架。
         # 过场在旧字段里必须是"剧情节点"——无台词的空白段曾因为兜底主类型
         # 被写成"戏点张力"，导致旧接口/筛选里也算作戏点。
@@ -2082,6 +2297,13 @@ def find_highlights(beats: list[dict], top_k: int = 100,
             if _hot(c):
                 base *= 1.05
             c["_eff"] = base
+    # P2-1：语义分进入最终排序分 _eff，让选择层缺口 >1.14 的弱信号钩子也能入池
+    if sel_on and sem_boost > 0:
+        for c in cands:
+            s = float((c.get("_sem") or {}).get("score") or 0.0) if isinstance(c.get("_sem"), dict) else 0.0
+            if s >= sem_line:
+                c["_eff"] *= 1.0 + sem_boost * s
+                c["_sem_rescue"] = True
     cands.sort(key=lambda c: (-c["_eff"], c["g0"]))
 
     # 场景簇：同集画面重叠 >50% 的窗口只留一个代表（视觉候选独立保留）。
@@ -2096,9 +2318,11 @@ def find_highlights(beats: list[dict], top_k: int = 100,
             # 视觉候选先落位：无台词打斗本身就是一个独立场景，
             # 与它重叠的台词窗口（多是打斗前后的边界句）要让位，否则
             # 打斗会被当成"重复窗口"整段挤掉（实测 5 个 visual 标注全漏）。
-            kept: list[dict] = [c for c in group if c.get("visual_only")]
+            # P3-1 语义独立候选同样先落位，避免被同场戏的规则窗口挤出宇宙
+            kept: list[dict] = [c for c in group
+                                if c.get("visual_only") or c.get("semantic_only")]
             for c in group:
-                if c.get("visual_only"):
+                if c.get("visual_only") or c.get("semantic_only"):
                     continue
                 ov_hit = False
                 for k in kept:
@@ -2166,6 +2390,15 @@ def find_highlights(beats: list[dict], top_k: int = 100,
                 front_n += 1
             return True
 
+        # P2-1 语义高分保送：先按语义分挑够 reserve 条，再走前段保底与全体补齐
+        if sel_on and sem_reserve > 0:
+            rescue = sorted((c for c in cands if c.get("_sem_rescue")),
+                            key=lambda c: (-float((c.get("_sem") or {}).get("score") or 0.0),
+                                           -c["_eff"], c["g0"]))
+            for c in rescue:
+                if len(picked) >= min(sem_reserve, want):
+                    break
+                add(c)
         for c in cands:                       # 第一轮：只补前段，补到保底数
             if len(picked) >= front_min:
                 break
@@ -2200,6 +2433,7 @@ def find_highlights(beats: list[dict], top_k: int = 100,
     # 放在配额 / 前段密度之前会被它们再挤掉（实测保送后仍被前段规则移除）。
     picked = _ensure_tension(picked, cands, beats, goal)
     picked = _cap_generic(picked, cands, goal)
+    picked = _ensure_semantic_rescue(picked, cands, goal, sem_reserve if sel_on else 0)
     picked = interleave_types(picked)                  # 最后按类型轮转，避免同类霸榜
     # 过场（无任何正向证据）统一沉到队尾：它们只是用来把候选池铺满的，
     # 不能因为窗口长、台词多就排在真钩子前面。
@@ -2209,7 +2443,7 @@ def find_highlights(beats: list[dict], top_k: int = 100,
         for k in ("_eff", "_v", "_a", "_burst", "_vscore", "_emo", "_turn",
                   "_confront", "_susp_ctx", "_emo_sig", "_turn_sig",
                   "_conf_sig", "_susp_sig", "_flags", "_mode", "_confpat",
-                  "_qn", "_impq", "_youn"):
+                  "_qn", "_impq", "_youn", "_sem_rescue", "_sem_from_proposal"):
             p.pop(k, None)
         p["id"] = i
         p["priority"] = i + 1        # 展示优先级（1 起），与前端顺序完全一致
@@ -2464,10 +2698,21 @@ def analyze(proj: dict, seed: int | None = None,
     pipeline_on = bool(pcfg) and (not isinstance(pcfg, dict) or bool(pcfg.get("enabled", True)))
     wide_pool: list[dict] = []
     if not hl:
+        # P3-1 语义独立候选源：仅在语义层开启且 proposal 显式启用时提议，
+        # 与语义复判共用文本级缓存，不重复联网；存档批次复用时跳过。
+        sem_cfg = proj.get("hook_semantic")
+        semantic_extra: list[dict] = []
+        prop_cfg = hooksem.subcfg(sem_cfg, "proposal", None)
+        prop_on = (prop_cfg is True
+                   or (isinstance(prop_cfg, dict) and prop_cfg.get("enabled") is True))
+        if hooksem.enabled(sem_cfg) and prop_on:
+            judge = hooksem.get_judge() or hooksem.make_judge(sem_cfg)
+            semantic_extra, sem_stat["proposal"] = find_semantic_candidates(beats, judge, sem_cfg)
         shown = set(proj.get("hook_shown") or [])
         current = set(proj.get("hook_current") or [])
         hl = find_highlights(beats, top_k=lim, min_keep=lim, seed=sd, proj=proj,
-                             extra_visual=visual, exclude=exclude,
+                             extra_visual=visual, extra_semantic=semantic_extra,
+                             exclude=exclude,
                              exclude_keys=(shown - current) if not exclude else None,
                              sem_stat_out=sem_stat,
                              wide_out=(wide_pool if pipeline_on else None))

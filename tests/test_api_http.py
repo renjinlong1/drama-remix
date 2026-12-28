@@ -197,6 +197,24 @@ def test_hooksem_key_guard():
     st, r = req("/api/hooksem")
     ck("清空后状态不回显", st == 200 and (r.get("config") or {}).get("has_key") is not True)
 
+    st, r = req("/api/hooksem/config", "POST", {
+        "selection": {"enabled": True, "boost": 0.8, "reserve": 4},
+        "type_upgrade": True,
+        "proposal": {"enabled": True, "line": 0.8, "max_items": 6}})
+    sc = (p.get("hook_semantic") or {})
+    ck("P2/P3 子开关落盘", st == 200 and sc.get("type_upgrade") is True
+       and (sc.get("selection") or {}).get("boost") == 0.8
+       and (sc.get("proposal") or {}).get("max_items") == 6.0,
+       f"status={st} cfg={sc}")
+    st, r = req("/api/hooksem/config", "POST", {"proposal": "bad"})
+    ck("非法 proposal 回 400", st == 400, f"status={st}")
+    st, r = req("/api/hooksem/config", "POST", {
+        "proposal": False, "type_upgrade": False, "selection": False})
+    sc = (p.get("hook_semantic") or {})
+    ck("显式关闭 P2/P3", st == 200 and sc.get("proposal") is False
+       and sc.get("type_upgrade") is False and sc.get("selection") is False,
+       f"status={st} cfg={sc}")
+
 
 def test_frontend_routes():
     js = "\n".join((ROOT / "web" / n).read_text(encoding="utf-8") for n in ("core.js", "app.js"))

@@ -1,0 +1,482 @@
+{
+  "version": "p2p3-v1",
+  "judge": "oracle-upper-bound",
+  "configs": {
+    "synthetic": {
+      "base": {
+        "pool": 42,
+        "recall": 17,
+        "recall_total": 17,
+        "decoy_fp": 1,
+        "mean_rank": 9.0,
+        "top10": 10,
+        "top20": 17,
+        "missed": [],
+        "semantic": {
+          "enabled": false,
+          "judged": 0,
+          "cached": 0,
+          "failed": 0
+        }
+      },
+      "p1": {
+        "pool": 42,
+        "recall": 17,
+        "recall_total": 17,
+        "decoy_fp": 1,
+        "mean_rank": 9.0,
+        "top10": 10,
+        "top20": 17,
+        "missed": [],
+        "semantic": {
+          "enabled": true,
+          "judged": 76,
+          "cached": 314,
+          "failed": 0,
+          "batches": 4
+        }
+      },
+      "p2_1": {
+        "pool": 42,
+        "recall": 17,
+        "recall_total": 17,
+        "decoy_fp": 1,
+        "mean_rank": 9.0,
+        "top10": 10,
+        "top20": 17,
+        "missed": [],
+        "semantic": {
+          "enabled": true,
+          "judged": 76,
+          "cached": 314,
+          "failed": 0,
+          "batches": 4
+        }
+      },
+      "p2_all": {
+        "pool": 42,
+        "recall": 17,
+        "recall_total": 17,
+        "decoy_fp": 1,
+        "mean_rank": 9.0,
+        "top10": 10,
+        "top20": 17,
+        "missed": [],
+        "semantic": {
+          "enabled": true,
+          "judged": 76,
+          "cached": 314,
+          "failed": 0,
+          "batches": 4
+        }
+      },
+      "p3_all": {
+        "pool": 42,
+        "recall": 17,
+        "recall_total": 17,
+        "decoy_fp": 0,
+        "mean_rank": 9.0,
+        "top10": 10,
+        "top20": 17,
+        "missed": [],
+        "semantic": {
+          "enabled": true,
+          "judged": 0,
+          "cached": 390,
+          "failed": 0,
+          "proposal": {
+            "enabled": true,
+            "scanned": 32,
+            "scored": 0,
+            "proposed": 8
+          },
+          "batches": 0
+        }
+      }
+    },
+    "blind": {
+      "base": {
+        "pool": 13,
+        "recall": 5,
+        "recall_total": 6,
+        "decoy_fp": 1,
+        "mean_rank": 4.2,
+        "top10": 5,
+        "top20": 5,
+        "missed": [
+          "没事，我早就习惯了。"
+        ],
+        "semantic": {
+          "enabled": false,
+          "judged": 0,
+          "cached": 0,
+          "failed": 0
+        }
+      },
+      "p1": {
+        "pool": 13,
+        "recall": 6,
+        "recall_total": 6,
+        "decoy_fp": 1,
+        "mean_rank": 4.33,
+        "top10": 6,
+        "top20": 6,
+        "missed": [],
+        "semantic": {
+          "enabled": true,
+          "judged": 40,
+          "cached": 65,
+          "failed": 0,
+          "batches": 1
+        }
+      },
+      "p2_1": {
+        "pool": 13,
+        "recall": 6,
+        "recall_total": 6,
+        "decoy_fp": 1,
+        "mean_rank": 4.0,
+        "top10": 6,
+        "top20": 6,
+        "missed": [],
+        "semantic": {
+          "enabled": true,
+          "judged": 40,
+          "cached": 65,
+          "failed": 0,
+          "batches": 1
+        }
+      },
+      "p2_all": {
+        "pool": 13,
+        "recall": 6,
+        "recall_total": 6,
+        "decoy_fp": 1,
+        "mean_rank": 3.5,
+        "top10": 6,
+        "top20": 6,
+        "missed": [],
+        "semantic": {
+          "enabled": true,
+          "judged": 40,
+          "cached": 65,
+          "failed": 0,
+          "batches": 1
+        }
+      },
+      "p3_all": {
+        "pool": 11,
+        "recall": 6,
+        "recall_total": 6,
+        "decoy_fp": 1,
+        "mean_rank": 3.5,
+        "top10": 6,
+        "top20": 6,
+        "missed": [],
+        "semantic": {
+          "enabled": true,
+          "judged": 0,
+          "cached": 105,
+          "failed": 0,
+          "proposal": {
+            "enabled": true,
+            "scanned": 13,
+            "scored": 0,
+            "proposed": 6
+          },
+          "batches": 0
+        }
+      }
+    },
+    "short": {
+      "base": {
+        "pool": 0,
+        "recall": 0,
+        "recall_total": 6,
+        "decoy_fp": 0,
+        "mean_rank": null,
+        "top10": 0,
+        "top20": 0,
+        "missed": [
+          "原来那天站在门口的人一直是你。",
+          "我早就知道这封信不是他写的。",
+          "她把钥匙放回抽屉，什么也没说。",
+          "这件事到此为止，别再问了。",
+          "你看我的眼神，和从前不一样了。",
+          "He knew the whole time, and said nothing."
+        ],
+        "semantic": {
+          "enabled": false,
+          "judged": 0,
+          "cached": 0,
+          "failed": 0
+        }
+      },
+      "p1": {
+        "pool": 0,
+        "recall": 0,
+        "recall_total": 6,
+        "decoy_fp": 0,
+        "mean_rank": null,
+        "top10": 0,
+        "top20": 0,
+        "missed": [
+          "原来那天站在门口的人一直是你。",
+          "我早就知道这封信不是他写的。",
+          "她把钥匙放回抽屉，什么也没说。",
+          "这件事到此为止，别再问了。",
+          "你看我的眼神，和从前不一样了。",
+          "He knew the whole time, and said nothing."
+        ],
+        "semantic": {
+          "enabled": true,
+          "judged": 0,
+          "cached": 0,
+          "failed": 0,
+          "batches": 0
+        }
+      },
+      "p2_1": {
+        "pool": 0,
+        "recall": 0,
+        "recall_total": 6,
+        "decoy_fp": 0,
+        "mean_rank": null,
+        "top10": 0,
+        "top20": 0,
+        "missed": [
+          "原来那天站在门口的人一直是你。",
+          "我早就知道这封信不是他写的。",
+          "她把钥匙放回抽屉，什么也没说。",
+          "这件事到此为止，别再问了。",
+          "你看我的眼神，和从前不一样了。",
+          "He knew the whole time, and said nothing."
+        ],
+        "semantic": {
+          "enabled": true,
+          "judged": 0,
+          "cached": 0,
+          "failed": 0,
+          "batches": 0
+        }
+      },
+      "p2_all": {
+        "pool": 0,
+        "recall": 0,
+        "recall_total": 6,
+        "decoy_fp": 0,
+        "mean_rank": null,
+        "top10": 0,
+        "top20": 0,
+        "missed": [
+          "原来那天站在门口的人一直是你。",
+          "我早就知道这封信不是他写的。",
+          "她把钥匙放回抽屉，什么也没说。",
+          "这件事到此为止，别再问了。",
+          "你看我的眼神，和从前不一样了。",
+          "He knew the whole time, and said nothing."
+        ],
+        "semantic": {
+          "enabled": true,
+          "judged": 0,
+          "cached": 0,
+          "failed": 0,
+          "batches": 0
+        }
+      },
+      "p3_all": {
+        "pool": 6,
+        "recall": 6,
+        "recall_total": 6,
+        "decoy_fp": 0,
+        "mean_rank": 3.5,
+        "top10": 6,
+        "top20": 6,
+        "missed": [],
+        "semantic": {
+          "enabled": true,
+          "judged": 0,
+          "cached": 0,
+          "failed": 0,
+          "proposal": {
+            "enabled": true,
+            "scanned": 9,
+            "scored": 0,
+            "proposed": 6
+          },
+          "batches": 0
+        }
+      }
+    },
+    "real": {
+      "base": {
+        "pool": 135,
+        "pool_good": 29,
+        "pool_bad": 21,
+        "good_total": 29,
+        "bad_total": 21,
+        "top10_labeled_precision": 0.2857,
+        "top10_labeled_cover": 7,
+        "top10_good": 2,
+        "top10_bad": 5,
+        "top20_labeled_precision": 0.3571,
+        "top20_labeled_cover": 14,
+        "top20_good": 5,
+        "top20_bad": 9,
+        "top50_labeled_precision": 0.5455,
+        "top50_labeled_cover": 33,
+        "top50_good": 18,
+        "top50_bad": 15,
+        "good_mean_rank": 45.38,
+        "good_mrr": 0.0662,
+        "semantic": {
+          "enabled": false,
+          "judged": 0,
+          "cached": 0,
+          "failed": 0
+        }
+      },
+      "p1": {
+        "pool": 109,
+        "pool_good": 29,
+        "pool_bad": 20,
+        "good_total": 29,
+        "bad_total": 21,
+        "top10_labeled_precision": 0.375,
+        "top10_labeled_cover": 8,
+        "top10_good": 3,
+        "top10_bad": 5,
+        "top20_labeled_precision": 0.5294,
+        "top20_labeled_cover": 17,
+        "top20_good": 9,
+        "top20_bad": 8,
+        "top50_labeled_precision": 0.641,
+        "top50_labeled_cover": 39,
+        "top50_good": 25,
+        "top50_bad": 14,
+        "good_mean_rank": 31.1,
+        "good_mrr": 0.0845,
+        "semantic": {
+          "enabled": true,
+          "judged": 258,
+          "cached": 142,
+          "failed": 0,
+          "batches": 10
+        }
+      },
+      "p2_1": {
+        "pool": 109,
+        "pool_good": 29,
+        "pool_bad": 20,
+        "good_total": 29,
+        "bad_total": 21,
+        "top10_labeled_precision": 0.375,
+        "top10_labeled_cover": 8,
+        "top10_good": 3,
+        "top10_bad": 5,
+        "top20_labeled_precision": 0.5294,
+        "top20_labeled_cover": 17,
+        "top20_good": 9,
+        "top20_bad": 8,
+        "top50_labeled_precision": 0.641,
+        "top50_labeled_cover": 39,
+        "top50_good": 25,
+        "top50_bad": 14,
+        "good_mean_rank": 31.1,
+        "good_mrr": 0.0845,
+        "semantic": {
+          "enabled": true,
+          "judged": 258,
+          "cached": 142,
+          "failed": 0,
+          "batches": 10
+        }
+      },
+      "p2_all": {
+        "pool": 109,
+        "pool_good": 28,
+        "pool_bad": 20,
+        "good_total": 29,
+        "bad_total": 21,
+        "top10_labeled_precision": 0.375,
+        "top10_labeled_cover": 8,
+        "top10_good": 3,
+        "top10_bad": 5,
+        "top20_labeled_precision": 0.5,
+        "top20_labeled_cover": 16,
+        "top20_good": 8,
+        "top20_bad": 8,
+        "top50_labeled_precision": 0.6216,
+        "top50_labeled_cover": 37,
+        "top50_good": 23,
+        "top50_bad": 14,
+        "good_mean_rank": 31.86,
+        "good_mrr": 0.0811,
+        "semantic": {
+          "enabled": true,
+          "judged": 258,
+          "cached": 142,
+          "failed": 0,
+          "batches": 10
+        }
+      },
+      "p3_all": {
+        "pool": 110,
+        "pool_good": 28,
+        "pool_bad": 20,
+        "good_total": 29,
+        "bad_total": 21,
+        "top10_labeled_precision": 0.375,
+        "top10_labeled_cover": 8,
+        "top10_good": 3,
+        "top10_bad": 5,
+        "top20_labeled_precision": 0.4375,
+        "top20_labeled_cover": 16,
+        "top20_good": 7,
+        "top20_bad": 9,
+        "top50_labeled_precision": 0.65,
+        "top50_labeled_cover": 40,
+        "top50_good": 26,
+        "top50_bad": 14,
+        "good_mean_rank": 31.32,
+        "good_mrr": 0.0804,
+        "semantic": {
+          "enabled": true,
+          "judged": 179,
+          "cached": 221,
+          "failed": 0,
+          "proposal": {
+            "enabled": true,
+            "scanned": 400,
+            "scored": 0,
+            "proposed": 8
+          },
+          "batches": 10
+        }
+      }
+    }
+  },
+  "corpus": {
+    "synthetic": {
+      "targets": 17,
+      "decoys": 9,
+      "episodes": 26
+    },
+    "blind": {
+      "targets": 6,
+      "decoys": 1,
+      "episodes": 7
+    },
+    "short": {
+      "targets": 6,
+      "decoys": 3,
+      "episodes": 9
+    },
+    "real": {
+      "targets": 50,
+      "decoys": 0,
+      "episodes": 80
+    }
+  },
+  "elapsed_s": 2.29
+}

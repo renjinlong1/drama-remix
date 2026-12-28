@@ -27,8 +27,12 @@ def hooksem_state():
 
 @router.post("/api/hooksem/config")
 def hooksem_config(body: dict = Body(default={})):
-    """配置当前项目的语义复判：enabled / endpoint / model / api_key。
+    """配置当前项目的语义复判：enabled / endpoint / model / api_key 及 P2/P3 子开关。
 
+    P2/P3 子开关（默认关闭，显式开启才生效）：
+      · selection：语义分进入选择层，bool 或 {"enabled","boost","line","reserve"}
+      · type_upgrade：语义分把 generic 升级为具体类型，bool 或 {"enabled","line"}
+      · proposal：语义独立候选源，bool 或 {"enabled","line","max_items","max_scan","max_dur"}
     只写项目字段 hook_semantic，不主动联网；下次 analyze 时按配置打分，
     失败自动降级。api_key 为空字符串表示不改动已存的值（前端不回传密钥）；
     需要清空已存密钥时显式传 clear_key=true。
@@ -56,6 +60,34 @@ def hooksem_config(body: dict = Body(default={})):
                     raise HTTPException(400, "weight 必须是数字")
             else:
                 cfg[k] = str(v or "").strip()
+        allowed_sub = {
+            "selection": ("enabled", "boost", "line", "reserve"),
+            "type_upgrade": ("enabled", "line"),
+            "proposal": ("enabled", "line", "max_items", "max_scan", "max_dur"),
+        }
+        for k, keys in allowed_sub.items():
+            if k not in body:
+                continue
+            v = body[k]
+            if v is False or v is None:
+                cfg[k] = False
+            elif v is True:
+                cfg[k] = True
+            elif isinstance(v, dict):
+                clean = {}
+                for sk in keys:
+                    if sk not in v:
+                        continue
+                    if sk == "enabled":
+                        clean[sk] = bool(v[sk])
+                    else:
+                        try:
+                            clean[sk] = float(v[sk])
+                        except (TypeError, ValueError):
+                            raise HTTPException(400, f"{k}.{sk} 必须是数字")
+                cfg[k] = clean
+            else:
+                raise HTTPException(400, f"{k} 必须是布尔或对象")
         if body.get("clear_key"):
             cfg.pop("api_key", None)
         p["hook_semantic"] = cfg

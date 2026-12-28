@@ -1,0 +1,201 @@
+{
+  "version": "hook-gate-v1",
+  "mode": "upgrade_gate",
+  "when": "2026-12-28 16:47:58",
+  "project": {
+    "path": "E:\\顺剪\\顺剪工作台_最终版_便携_20261105-0955\\drama-remix\\projects\\_deleted\\Back to Pre-Apocalypse Rewriting Fate with My Five Brothers_20261223-132735.json",
+    "name": "Back to Pre-Apocalypse Rewriting Fate with My Five Brothers",
+    "episodes": 80
+  },
+  "labels_file": "E:\\顺剪\\顺剪工作台_最终版_便携_20261105-0955\\drama-remix\\tests\\eval\\labels.ai-draft.json",
+  "label_source": "human_annotation",
+  "human_reviewed": true,
+  "caveats": [
+    "标注只覆盖基线池中的 50 条候选；未标注候选不计为负例，Top-K 精度是已标注子集口径。",
+    "oracle judge 按标注文本完美打分，代表语义能力理论上界，不是真实云端模型成绩。",
+    "本项目为单部真实剧集，跨剧泛化仍需更多标注项目。"
+  ],
+  "baseline": {
+    "bad_mean_rank": 36.86,
+    "judge": "none",
+    "config": null,
+    "elapsed_s": 0.34,
+    "pool": 135,
+    "pool_good": 29,
+    "pool_good_total": 29,
+    "pool_bad": 21,
+    "pool_bad_total": 21,
+    "labeled_prf": {
+      "tp": 29,
+      "fp": 21,
+      "fn": 0,
+      "precision": 0.58,
+      "recall": 1.0,
+      "f1": 0.7342
+    },
+    "good_in_pool_recall": 1.0,
+    "good_mean_rank": 45.38,
+    "good_mrr": 0.0662,
+    "semantic": {
+      "enabled": false,
+      "judged": 0,
+      "cached": 0,
+      "failed": 0
+    },
+    "pipeline": {
+      "enabled": true,
+      "version": "pipeline-v1",
+      "recall": {
+        "wide_count": 564,
+        "main_count": 100,
+        "version": "recall-v1",
+        "recovered": 464
+      },
+      "review": {
+        "enabled": true,
+        "judged": 0,
+        "failed": 0,
+        "keep": 25,
+        "demote": 312,
+        "drop": 127,
+        "version": "review-v1"
+      },
+      "feedback": {
+        "entries": 0,
+        "good": 0,
+        "bad": 0,
+        "version": "feedback-v1",
+        "file": "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\dc_hook_gate_ea3zwrsp\\samples.json"
+      },
+      "final_count": 135
+    },
+    "top10_labeled_precision": 0.2857,
+    "top10_labeled_cover": 7,
+    "top10_good": 2,
+    "top10_bad": 5,
+    "top20_labeled_precision": 0.3571,
+    "top20_labeled_cover": 14,
+    "top20_good": 5,
+    "top20_bad": 9,
+    "top50_labeled_precision": 0.5455,
+    "top50_labeled_cover": 33,
+    "top50_good": 18,
+    "top50_bad": 15
+  },
+  "after": {
+    "bad_mean_rank": 33.3,
+    "judge": "oracle",
+    "config": {
+      "enabled": true,
+      "type_upgrade": true,
+      "proposal": {
+        "enabled": true
+      }
+    },
+    "elapsed_s": 0.37,
+    "pool": 110,
+    "pool_good": 28,
+    "pool_good_total": 29,
+    "pool_bad": 20,
+    "pool_bad_total": 21,
+    "labeled_prf": {
+      "tp": 28,
+      "fp": 20,
+      "fn": 1,
+      "precision": 0.5833,
+      "recall": 0.9655,
+      "f1": 0.7273
+    },
+    "good_in_pool_recall": 0.9655,
+    "good_mean_rank": 31.14,
+    "good_mrr": 0.0806,
+    "semantic": {
+      "enabled": true,
+      "judged": 179,
+      "cached": 221,
+      "failed": 0,
+      "proposal": {
+        "enabled": true,
+        "scanned": 400,
+        "scored": 0,
+        "proposed": 8
+      },
+      "batches": 10
+    },
+    "pipeline": {
+      "enabled": true,
+      "version": "pipeline-v1",
+      "recall": {
+        "wide_count": 567,
+        "main_count": 100,
+        "version": "recall-v1",
+        "recovered": 467
+      },
+      "review": {
+        "enabled": true,
+        "judged": 467,
+        "failed": 0,
+        "keep": 10,
+        "demote": 0,
+        "drop": 457,
+        "version": "review-v1",
+        "judge": "semantic"
+      },
+      "feedback": {
+        "entries": 0,
+        "good": 0,
+        "bad": 0,
+        "version": "feedback-v1",
+        "file": "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\dc_hook_gate_ea3zwrsp\\samples.json"
+      },
+      "final_count": 110
+    },
+    "top10_labeled_precision": 0.375,
+    "top10_labeled_cover": 8,
+    "top10_good": 3,
+    "top10_bad": 5,
+    "top20_labeled_precision": 0.4375,
+    "top20_labeled_cover": 16,
+    "top20_good": 7,
+    "top20_bad": 9,
+    "top50_labeled_precision": 0.65,
+    "top50_labeled_cover": 40,
+    "top50_good": 26,
+    "top50_bad": 14
+  },
+  "delta": {
+    "pool": -25,
+    "pool_good": -1,
+    "pool_bad": -1,
+    "top10_labeled_precision": 0.0893,
+    "top20_labeled_precision": 0.0804,
+    "good_mean_rank": -14.24,
+    "good_mrr": 0.0144
+  },
+  "checks": [
+    {
+      "name": "标注正例全部在池内",
+      "ok": true,
+      "value": 0.9655
+    },
+    {
+      "name": "Top10 已标注精度 ≥ 0.35",
+      "ok": true,
+      "value": 0.375
+    },
+    {
+      "name": "Top20 已标注精度 ≥ 0.40",
+      "ok": true,
+      "value": 0.4375
+    },
+    {
+      "name": "good 平均排名优于 bad",
+      "ok": true,
+      "value": {
+        "good": 31.14,
+        "bad": 33.3
+      }
+    }
+  ],
+  "gate_pass": true
+}

@@ -1,0 +1,112 @@
+[
+  {
+    "name": "P2-1 提升盲区召回",
+    "ok": true,
+    "detail": "{'base': 5, 'p2_1': 6}"
+  },
+  {
+    "name": "selection.enabled=false 可退回 P1 口径",
+    "ok": true,
+    "detail": "(5, 6, 6)"
+  },
+  {
+    "name": "语义保送不会撑大池子",
+    "ok": true,
+    "detail": "(11, 11)"
+  },
+  {
+    "name": "存在可升级的 generic 候选",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "默认不升级 generic",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "开启后升级为具体类型",
+    "ok": true,
+    "detail": "('performance', False)"
+  },
+  {
+    "name": "升级后解除 0.72 衰减",
+    "ok": true,
+    "detail": "(7.53, 16.29)"
+  },
+  {
+    "name": "语义分未达线不升级",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "v4 回退口径不被语义升级污染",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "v5 开启语义升级可运行",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "生成层硬损失确实存在",
+    "ok": true,
+    "detail": "0"
+  },
+  {
+    "name": "P1 无法突破生成层",
+    "ok": true,
+    "detail": "0"
+  },
+  {
+    "name": "P3-1 捞回全部短拍强钩子",
+    "ok": true,
+    "detail": "6"
+  },
+  {
+    "name": "P3-1 不引入诱饵",
+    "ok": true,
+    "detail": "0"
+  },
+  {
+    "name": "P3-1 统计回填 proposal",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "默认关闭时结果逐项一致",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "门禁基于人工审核标注",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "基线体检暴露真实差距",
+    "ok": true,
+    "detail": "0.2857"
+  },
+  {
+    "name": "P2/P3 升级后 Top10 精度提升",
+    "ok": true,
+    "detail": "(0.2857, 0.375)"
+  },
+  {
+    "name": "P2/P3 升级后 good 平均排名前移",
+    "ok": true,
+    "detail": "(45.38, 31.14)"
+  },
+  {
+    "name": "门禁报告标注 oracle 口径",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "升级门禁通过",
+    "ok": true,
+    "detail": ""
+  }
+]
