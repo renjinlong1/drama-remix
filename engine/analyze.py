@@ -2378,9 +2378,22 @@ def _run_pipeline(proj: dict, hl: list[dict], wide_pool: list[dict],
         fb = hookfeedback.index()
         stat["feedback"] = hookfeedback.stats()
         # ② 复核：对召回候选裁决；good 样本强制 keep、bad 强制 drop
+        # 语义复判开启时，把同一 judge 适配成三维观众分注入复核层（与语义层
+        # 共用文本级缓存，不重复联网）；hook_pipeline.review.enabled=false 可显式关闭。
         if r["recovered"]:
-            rv = hookreview.review(r["recovered"], cfg=(cfg or {}).get("review"),
-                                   feedback=fb)
+            sem_cfg = proj.get("hook_semantic")
+            review_cfg = (cfg or {}).get("review")
+            judge = None
+            if hooksem.enabled(sem_cfg):
+                if not (isinstance(review_cfg, dict) and review_cfg.get("enabled") is False):
+                    base = hooksem.get_judge() or hooksem.make_judge(sem_cfg)
+                    judge = hooksem.as_review_judge(base, sem_cfg)
+                    review_cfg = dict(review_cfg or {})
+                    review_cfg["enabled"] = True
+            rv = hookreview.review(r["recovered"], judge=judge,
+                                   cfg=review_cfg, feedback=fb)
+            if judge is not None:
+                rv["judge"] = "semantic"
             stat["review"] = rv
             kept = hookreview.filtered(r["recovered"])
             # 只并入 keep/demote，且重新编号、限制总量不超过主池的一定比例

@@ -1,0 +1,116 @@
+{
+  "checks": [
+    {
+      "name": "默认 MAX_BATCH>=390",
+      "ok": true,
+      "detail": "400"
+    },
+    {
+      "name": "JUDGE_CHUNK 合理",
+      "ok": true,
+      "detail": "40"
+    },
+    {
+      "name": "100 条全部打分",
+      "ok": true,
+      "detail": "{'enabled': True, 'judged': 100, 'cached': 0, 'failed': 0, 'batches': 3}"
+    },
+    {
+      "name": "按 JUDGE_CHUNK 分批",
+      "ok": true,
+      "detail": "{'enabled': True, 'judged': 100, 'cached': 0, 'failed': 0, 'batches': 3}"
+    },
+    {
+      "name": "分批结果按位置对齐",
+      "ok": true,
+      "detail": "[{'score': 0.9, 'tags': ['语义'], 'note': 'p1'}, {'score': 0.15, 'tags': [], 'note': 'p1'}, {'score': 0.15, 'tags': [], 'note': 'p1'}]"
+    },
+    {
+      "name": "二调零联网",
+      "ok": true,
+      "detail": "{'enabled': True, 'judged': 0, 'cached': 100, 'failed': 0, 'batches': 0}"
+    },
+    {
+      "name": "缓存写回一致",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "max_batch 覆盖生效",
+      "ok": true,
+      "detail": "{'enabled': True, 'judged': 5, 'cached': 0, 'failed': 0, 'batches': 1}"
+    },
+    {
+      "name": "单批失败只影响该批",
+      "ok": true,
+      "detail": "{'enabled': True, 'judged': 80, 'cached': 0, 'failed': 40, 'batches': 3}"
+    },
+    {
+      "name": "其余批正常加成",
+      "ok": true,
+      "detail": "[0.8, 0.0, 0.8]"
+    },
+    {
+      "name": "三维映射正确",
+      "ok": true,
+      "detail": "[{'curiosity': 0.9, 'impact': 0.9, 'info': 0.9}, {'curiosity': 0.9, 'impact': 0.9, 'info': 0.9}]"
+    },
+    {
+      "name": "复核层复用语义缓存",
+      "ok": true,
+      "detail": "1"
+    },
+    {
+      "name": "全池候选被语义层覆盖",
+      "ok": true,
+      "detail": "{'enabled': True, 'judged': 76, 'cached': 314, 'failed': 0, 'batches': 4}"
+    },
+    {
+      "name": "分批请求生效",
+      "ok": true,
+      "detail": "{'batches': 4, 'chunk': 40}"
+    },
+    {
+      "name": "复核层使用语义 judge",
+      "ok": true,
+      "detail": "{'enabled': True, 'judged': 37, 'failed': 0, 'keep': 37, 'demote': 0, 'drop': 0, 'version': 'review-v1', 'judge': 'semantic'}"
+    },
+    {
+      "name": "复核层正常裁决",
+      "ok": true,
+      "detail": "{'enabled': True, 'judged': 37, 'failed': 0, 'keep': 37, 'demote': 0, 'drop': 0, 'version': 'review-v1', 'judge': 'semantic'}"
+    },
+    {
+      "name": "高语义分使复核 drop 归零",
+      "ok": true,
+      "detail": "{'enabled': True, 'judged': 37, 'failed': 0, 'keep': 37, 'demote': 0, 'drop': 0, 'version': 'review-v1', 'judge': 'semantic'}"
+    },
+    {
+      "name": "主池与复核共享缓存不重复联网",
+      "ok": true,
+      "detail": "{'calls': 112, 'sem_judged': 76, 'review_judged': 37}"
+    },
+    {
+      "name": "review.enabled=false 关闭 AI 复核",
+      "ok": true,
+      "detail": "{'enabled': True, 'judged': 0, 'failed': 0, 'keep': 1, 'demote': 2, 'drop': 34, 'version': 'review-v1'}"
+    },
+    {
+      "name": "关闭后仍走语义主池",
+      "ok": true,
+      "detail": "{'enabled': True, 'judged': 76, 'cached': 314, 'failed': 0, 'batches': 4}"
+    },
+    {
+      "name": "无端点不中断主流程",
+      "ok": true,
+      "detail": "{'enabled': True, 'judged': 0, 'cached': 314, 'failed': 76, 'batches': 4}"
+    },
+    {
+      "name": "复核层降级本地代理",
+      "ok": true,
+      "detail": "{'enabled': True, 'judged': 0, 'failed': 37, 'keep': 1, 'demote': 2, 'drop': 34, 'version': 'review-v1', 'judge': 'semantic'}"
+    }
+  ],
+  "passed": 22,
+  "total": 22
+}
