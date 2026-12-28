@@ -55,17 +55,21 @@ EN_LEX = {
         "loser", "shame on you", "apologize", "on your knees", "not good enough",
     ]),
     "reveal": (3.6, [
-        "alpha", "luna", "beta", "omega", "heir", "inheritance", "billion", "million",
-        "ceo", "chairman", "identity", "illegitimate", "real daughter", "real son",
+        # 金额 / 职务 / 语气副词不入 reveal：实测 80 集英文剧里 million 命中 11 条
+        # （标注 good=2 / bad=4），把「七千二百万净值」「五百五十万油罐」这类财务
+        # 旁白误判成「身份/真相反转」；ceo / chairman / actually 同理。
+        "alpha", "luna", "beta", "omega", "heir", "inheritance",
+        "identity", "illegitimate", "real daughter", "real son",
         "pregnant", "fated mate", "mate bond", "reject the bond", "your majesty",
-        "the truth", "all along", "actually", "in fact", "turns out", "secretly",
+        "the truth", "all along", "in fact", "turns out", "secretly",
         "my pack", "the pack", "bloodline", "firstborn", "contract marriage",
     ]),
     "reversal": (3.0, [
         "three years", "five years", "ten years", "came back", "i'm back", "revenge",
         "regret", "you'll see", "sooner or later", "my turn", "karma", "reborn",
         "second chance", "from now on", "watch me", "i warned you", "not anymore",
-        "used to", "finally", "at last",
+        # "used to" 删：真实语料命中全是「get used to it / used to burying」日常叙述
+        "finally", "at last",
     ]),
     "emotion": (2.0, [
         "cry", "crying", "please", "don't go", "don't leave", "hate", "love you",
@@ -196,8 +200,8 @@ REVEAL_WEAK = {
     "集团", "董事", "董事长", "总裁", "夫人", "大小姐", "少爷", "千金",
     "家产", "股权", "收购", "破产", "公司", "股份",
     "pack", "my pack", "the pack", "alpha", "luna", "beta", "omega",
-    "million", "billion", "ceo", "chairman", "king", "queen", "crown",
-    "throne", "empire", "contract marriage",
+    # 金额 / 职务 / 婚约背景词已从 EN_LEX reveal 移出，这里同步清理，避免残留
+    "king", "queen", "crown", "throne", "empire", "contract marriage",
 }
 
 _EN_ORDER = [(cat, w, kw) for cat, (w, words) in EN_LEX.items() for kw in words]
@@ -225,6 +229,18 @@ class _WordTrie:
                 node = node.setdefault(ch, {})
             node[self.END] = w
 
+    # 英文缩写后缀：don't / can't / won't / I'll / I've / you're / I'd / I'm
+    # 这些撇号属于词内，"don't" 不能被切成 power 类黑帮头衔 "don"；
+    # 而 "secret's" 这类所有格撇号是词边界，secret 仍应命中悬念词。
+    _CONTRACTION = ("t", "ll", "ve", "re", "d", "m")
+
+    @classmethod
+    def _is_contraction(cls, text: str, j: int) -> bool:
+        if j >= len(text) or text[j] not in ("'", "’"):
+            return False
+        tail = text[j + 1:].lower()
+        return any(tail.startswith(s) for s in cls._CONTRACTION)
+
     def scan(self, text: str, boundary: bool = False) -> set[str]:
         out: set[str] = set()
         root = self.root
@@ -240,7 +256,11 @@ class _WordTrie:
                     break
                 j += 1
                 w = node.get(self.END)
-                if w is not None and (not boundary or j >= n or not ("a" <= text[j] <= "z")):
+                if w is not None and (
+                    not boundary
+                    or (j >= n or not ("a" <= text[j] <= "z"))
+                    and not self._is_contraction(text, j)
+                ):
                     out.add(w)
         return out
 
@@ -2134,11 +2154,14 @@ def find_highlights(beats: list[dict], top_k: int = 100,
             peak_t = max(win, key=lambda b: (float(b.get("act") or 0.0), -b["g0"]))["g0"]
             lead_bonus = act_n * max(0.0, 1.0 - max(0.0, float(peak_t) - g0) / 4.0)
             # 密度加权：同样信息量，越短越紧
+            # 声画强度只作佐证，不能压过台词内容：真实 80 集标注里 intensity
+            # 的 AUC 仅 0.243（越高越可能是纯财务/物资旁白），而 suspense 达 0.614。
+            # 故把 act_n / aud_n / lead_bonus 权重减半，语义侧权重相应上调。
             score = (raw * (1.0 + min(0.5, 4.0 / max(1.0, dur))) * 0.95
-                     + act_n * 2.2 + aud_n * 0.6 + susp * 0.35 + susp_ctx * 1.15
-                     + emo * 2.3 + turn * 1.4 + confront * 1.9
+                     + act_n * 1.1 + aud_n * 0.25 + susp * 0.35 + susp_ctx * 1.6
+                     + emo * 2.6 + turn * 1.5 + confront * 2.1
                      + punct * 0.6
-                     + 1.1 * lead_bonus
+                     + 0.55 * lead_bonus
                      + (0.8 if sigs["power"] else 0.0)
                      + (0.6 if sigs["threat"] else 0.0)
                      + (0.4 if sigs["public"] else 0.0)

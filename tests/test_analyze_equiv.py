@@ -30,10 +30,13 @@ def ck(name, cond, detail=""):
     print(("  OK   " if cond else "  FAIL ") + name + (f"   [{detail}]" if detail and not cond else ""))
 
 
-# ── 参考实现：优化前的写法 ───────────────────────────────
-_REF_EN = [(cat, w, kw, re.compile(r"(?<![a-z])" + re.escape(kw) + r"(?![a-z])"))
+# ── 参考实现：逐词正则版（边界规则与 _WordTrie 同步） ───────────────
+# 缩写撇号视为词内：don't 不得被切成 power 类 "don"；
+# 所有格撇号（secret's）仍是词边界，secret 照常命中。
+_CONTR = r"(?!['’](?:t|ll|ve|re|d|m))"
+_REF_EN = [(cat, w, kw, re.compile(r"(?<![a-z])" + re.escape(kw) + r"(?![a-z])" + _CONTR))
            for cat, (w, words) in A.EN_LEX.items() for kw in words]
-_REF_SUS = [(kw, wt, re.compile(r"(?<![a-z])" + re.escape(kw) + r"(?![a-z])"))
+_REF_SUS = [(kw, wt, re.compile(r"(?<![a-z])" + re.escape(kw) + r"(?![a-z])" + _CONTR))
             for kw, wt in A.EN_SUSPENSE]
 
 
