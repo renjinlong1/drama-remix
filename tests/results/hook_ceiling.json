@@ -1,0 +1,215 @@
+{
+  "version": "hook-ceiling-v1",
+  "layered": {
+    "universe_size": 79,
+    "pool_size": 42,
+    "gt_total": 17,
+    "in_universe": 17,
+    "in_pool": 17,
+    "selection_loss": 0,
+    "generation_loss": 0,
+    "outside_texts": [],
+    "gap_rows": [],
+    "decoy_in_universe": 9,
+    "decoy_in_pool": 1,
+    "wide_equals_main_source": true,
+    "note": "wide_out 在 L0 门槛与场景簇去重之后取快照，与主池同源；hookrecall 仅用 relaxed_thresholds 重判类型，不新增候选"
+  },
+  "sweep": [
+    {
+      "label": "limit=20",
+      "pool": 20,
+      "recall": 17,
+      "recall_total": 17,
+      "decoy_fp": 0,
+      "mean_rank": 9.0,
+      "top10": 10
+    },
+    {
+      "label": "limit=40",
+      "pool": 27,
+      "recall": 17,
+      "recall_total": 17,
+      "decoy_fp": 0,
+      "mean_rank": 9.0,
+      "top10": 10
+    },
+    {
+      "label": "limit=60",
+      "pool": 32,
+      "recall": 17,
+      "recall_total": 17,
+      "decoy_fp": 0,
+      "mean_rank": 9.0,
+      "top10": 10
+    },
+    {
+      "label": "limit=100",
+      "pool": 42,
+      "recall": 17,
+      "recall_total": 17,
+      "decoy_fp": 0,
+      "mean_rank": 9.0,
+      "top10": 10
+    },
+    {
+      "label": "limit=40+pipeline",
+      "pool": 27,
+      "recall": 17,
+      "recall_total": 17,
+      "decoy_fp": 0,
+      "mean_rank": 11.06,
+      "top10": 8
+    },
+    {
+      "label": "limit=100+pipeline",
+      "pool": 45,
+      "recall": 17,
+      "recall_total": 17,
+      "decoy_fp": 0,
+      "mean_rank": 11.53,
+      "top10": 9
+    },
+    {
+      "label": "RELAX=0.6+pipeline",
+      "pool": 45,
+      "recall": 17,
+      "recall_total": 17,
+      "decoy_fp": 0,
+      "mean_rank": 11.53,
+      "top10": 9,
+      "recovered": 37
+    },
+    {
+      "label": "RELAX=0.45+pipeline",
+      "pool": 45,
+      "recall": 17,
+      "recall_total": 17,
+      "decoy_fp": 0,
+      "mean_rank": 11.53,
+      "top10": 9,
+      "recovered": 37
+    },
+    {
+      "label": "RELAX=0.3+pipeline",
+      "pool": 45,
+      "recall": 17,
+      "recall_total": 17,
+      "decoy_fp": 0,
+      "mean_rank": 11.53,
+      "top10": 9,
+      "recovered": 37
+    }
+  ],
+  "semantic_expansion": {
+    "b60_w1.2": {
+      "label": "batch=60,w=1.2",
+      "pool": 42,
+      "recall": 17,
+      "recall_total": 17,
+      "decoy_fp": 0,
+      "mean_rank": 9.0,
+      "top10": 10,
+      "judged": 60,
+      "cached": 0
+    },
+    "b100000_w1.2": {
+      "label": "batch=100000,w=1.2",
+      "pool": 42,
+      "recall": 17,
+      "recall_total": 17,
+      "decoy_fp": 0,
+      "mean_rank": 9.0,
+      "top10": 10,
+      "judged": 390,
+      "cached": 0
+    },
+    "b100000_w4.0": {
+      "label": "batch=100000,w=4.0",
+      "pool": 42,
+      "recall": 17,
+      "recall_total": 17,
+      "decoy_fp": 0,
+      "mean_rank": 9.0,
+      "top10": 10,
+      "judged": 390,
+      "cached": 0
+    },
+    "b100000_w20.0": {
+      "label": "batch=100000,w=20.0",
+      "pool": 42,
+      "recall": 17,
+      "recall_total": 17,
+      "decoy_fp": 0,
+      "mean_rank": 9.0,
+      "top10": 10,
+      "judged": 390,
+      "cached": 0
+    }
+  },
+  "feedback_probe": {
+    "probed_good_samples": 1,
+    "selection_loss_before": 1,
+    "recall_before": 5,
+    "recall_after_feedback": 5,
+    "feedback_gate_stat": {
+      "applied": 0,
+      "good": 0,
+      "bad": 0,
+      "dropped": 0
+    },
+    "conclusion": "反馈层只能对已入池候选裁决，不能召回池外候选"
+  },
+  "blind_universe": {
+    "blind_total": 6,
+    "universe_size": 18,
+    "pool_size": 11,
+    "in_universe": 6,
+    "in_pool": 5,
+    "generation_loss": 0,
+    "selection_loss": 1,
+    "gap_rows": [
+      {
+        "text": "没事，我早就习惯了。",
+        "universe_rank": 15,
+        "eff": 2.15,
+        "entry_line": 3.28,
+        "gap": 1.13,
+        "sem_boost_1_14_enough": true
+      }
+    ],
+    "missed": [
+      "没事，我早就习惯了。"
+    ]
+  },
+  "selection_upgrade_bound": {
+    "rows": [
+      {
+        "weight": 0.0,
+        "pool": 11,
+        "blind_in_pool": 5,
+        "sem_judged": 0
+      },
+      {
+        "weight": 1.2,
+        "pool": 11,
+        "blind_in_pool": 6,
+        "sem_judged": 90
+      },
+      {
+        "weight": 4.0,
+        "pool": 11,
+        "blind_in_pool": 6,
+        "sem_judged": 90
+      },
+      {
+        "weight": 20.0,
+        "pool": 11,
+        "blind_in_pool": 6,
+        "sem_judged": 90
+      }
+    ],
+    "max_possible": 6
+  },
+  "elapsed_s": 0.56
+}
