@@ -279,7 +279,7 @@ function renderStats() {
       : '—';
     $('#planSpan').title = pl.from ? fmt(pl.from.t) + ' 起，顺接 ' + fmt(pl.to.t) + ' 止' : '';
     $('#planEnd').textContent = pl.end_reason || '—';
-    $('#planEnd').style.color = pl.shortage ? '#ffb27a' : '';
+    $('#planEnd').style.color = pl.shortage ? 'var(--warn)' : '';
     $('#planEnd').title = pl.shortage ? '后面剩余剧情不够目标时长，已顺到剧终/末尾' : '';
     $('#keepBar').style.width = Math.min(100, pr * 100) + '%';
     // 时长偏差说清楚：目标多少、预计多少、差在哪（去尾帧 / 结尾取舍）
@@ -320,7 +320,7 @@ function renderStats() {
           ? '+' + bud.pack_extra.toFixed(1) + ' 秒（引导尾帧）' : '0 秒');
         $('#budFinalVal').textContent = bud.final.toFixed(1) + ' 秒' +
           (mx == null ? ' / 不设上限' : ' / ' + mx + ' 秒' + (bud.within ? ' ✓' : ' ✗ 超限'));
-        $('#budFinalVal').style.color = (mx != null && !bud.within) ? '#ff8a7a' : '';
+        $('#budFinalVal').style.color = (mx != null && !bud.within) ? 'var(--err)' : '';
         sRow.hidden = pRow.hidden = fRow.hidden = false;
       } else {
         sRow.hidden = pRow.hidden = fRow.hidden = true;
@@ -333,7 +333,7 @@ function renderStats() {
         $('#budRealVal').textContent = S.lastReal.duration.toFixed(2) + ' 秒' +
           (c.max_duration == null ? '' :
             '（上限 ' + c.max_duration + ' 秒' + (c.ok ? '，合规' : '，超限') + '）');
-        $('#budRealVal').style.color = (c.max_duration != null && !c.ok) ? '#ff8a7a' : '';
+        $('#budRealVal').style.color = (c.max_duration != null && !c.ok) ? 'var(--err)' : '';
         rRow.hidden = false;
       } else {
         rRow.hidden = true;
@@ -2051,8 +2051,39 @@ function resizeMarks() {
 function xOf(t) { return (t - S.view.t0) / Math.max(0.001, S.view.t1 - S.view.t0) * W; }
 function tOf(x) { return S.view.t0 + x / W * (S.view.t1 - S.view.t0); }
 
+/* ── 主题色：统一从 CSS 变量读取，跟随系统浅色/深色与系统强调色 ── */
+let _themeVars = null;
+function theme() {
+  if (_themeVars) return _themeVars;
+  const cs = getComputedStyle(document.documentElement);
+  const g = (n, fb) => (cs.getPropertyValue(n) || '').trim() || fb;
+  _themeVars = {
+    epA: g('--panel2', '#fafafa'), epB: g('--panel3', '#f6f7f9'),
+    line: g('--line', '#e6e8ec'), line2: g('--line2', '#d3d8df'),
+    line3: g('--line3', '#bcc4ce'), dim: g('--dim', '#7b828d'),
+    dimmer: g('--dimmer', '#9aa1ab'), track: g('--track', '#e8eaee'),
+    drop: g('--drop', '#c9cfd8'), halo: g('--onbrand', '#fff'),
+    brand: g('--brand', '#0078d4'), brand2: g('--brand2', '#005a9e'),
+    brandWash: g('--brand-wash', 'rgba(0,120,212,.10)'),
+    brandRing: g('--brand-ring', 'rgba(0,120,212,.18)'),
+    hook: g('--hook', '#c75000'), hook2: g('--hook-2', '#a63d00'),
+    hookInk: g('--hook-ink', '#9e3d00'), hookWash: g('--hook-wash', 'rgba(199,80,0,.10)'),
+    end: g('--end', '#744da9'), endInk: g('--end-ink', '#5b347f'),
+    endWash: g('--end-wash', 'rgba(116,77,169,.10)'),
+    playhead: g('--playhead', '#d13438'),
+  };
+  return _themeVars;
+}
+if (window.matchMedia) {
+  const _mq = window.matchMedia('(prefers-color-scheme: dark)');
+  const _onTheme = () => { _themeVars = null; if (typeof draw === 'function') draw(); };
+  if (_mq.addEventListener) _mq.addEventListener('change', _onTheme);
+  else if (_mq.addListener) _mq.addListener(_onTheme);
+}
+
 function draw() {
   ctx.clearRect(0, 0, W, H);
+  const T = theme();
   const span = S.view.t1 - S.view.t0;
   if (!S.ready || span <= 0) return;
 
@@ -2062,9 +2093,9 @@ function draw() {
   S.eps.forEach((e, i) => {
     const x0 = xOf(e.offset), x1 = xOf(e.offset + e.dur);
     if (x1 < 0 || x0 > W) return;
-    ctx.fillStyle = i % 2 ? '#12161f' : '#151a24';
+    ctx.fillStyle = i % 2 ? T.epA : T.epB;
     ctx.fillRect(x0, 0, Math.max(0.5, x1 - x0), H);
-    ctx.strokeStyle = '#242c3b'; ctx.lineWidth = 1;
+    ctx.strokeStyle = T.line; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(Math.round(x0) + .5, 0); ctx.lineTo(Math.round(x0) + .5, H); ctx.stroke();
   });
   // 集号单独一遍：后一集的底色会把溢出的文字盖掉。
@@ -2078,7 +2109,7 @@ function draw() {
     if (i % labelStep !== 0 && i !== S.eps.length - 1) return;
     const x0 = xOf(e.offset), x1 = xOf(e.offset + e.dur);
     if (x1 < 0 || x0 > W || x1 - x0 < 10) return;
-    ctx.fillStyle = '#5b6579';
+    ctx.fillStyle = T.dim;
     ctx.fillText('第' + e.idx + '集', Math.max(2, Math.min(x0 + 4, W - 30)), 14);
   });
 
@@ -2088,12 +2119,12 @@ function draw() {
   if (hookR) {
     const x0 = Math.max(0, xOf(hookR.g0)), x1 = Math.min(W, xOf(hookR.g1));
     if (x1 > 0 && x0 < W) {
-      ctx.fillStyle = 'rgba(255,138,61,.13)';
+      ctx.fillStyle = T.hookWash;
       ctx.fillRect(x0, 0, Math.max(2, x1 - x0), H);
-      ctx.fillStyle = 'rgba(255,138,61,.9)';
+      ctx.fillStyle = T.hook;
       ctx.fillRect(x0, 0, Math.max(2, x1 - x0), 2);
       if (x1 - x0 > 40) {
-        ctx.fillStyle = '#ffb27a'; ctx.font = '10px system-ui';
+        ctx.fillStyle = T.hookInk; ctx.font = '10px system-ui';
         ctx.fillText('钩子', x0 + 4, bTop + bH + 26);
       }
     }
@@ -2103,12 +2134,12 @@ function draw() {
   if (endR) {
     const x0 = Math.max(0, xOf(endR.g0)), x1 = Math.min(W, xOf(endR.g1));
     if (x1 > 0 && x0 < W) {
-      ctx.fillStyle = 'rgba(180,122,255,.14)';
+      ctx.fillStyle = T.endWash;
       ctx.fillRect(x0, 0, Math.max(2, x1 - x0), H);
-      ctx.fillStyle = 'rgba(180,122,255,.9)';
+      ctx.fillStyle = T.end;
       ctx.fillRect(x0, H - 2, Math.max(2, x1 - x0), 2);
       if (x1 - x0 > 40) {
-        ctx.fillStyle = '#c9a4ff'; ctx.font = '10px system-ui';
+        ctx.fillStyle = T.endInk; ctx.font = '10px system-ui';
         ctx.fillText('结尾', x0 + 4, bTop + bH + 26);
       }
     }
@@ -2123,28 +2154,28 @@ function draw() {
     const isEnd = endR && b.g0 >= endR.g0 - 0.05 && b.g1 <= endR.g1 + 0.05;
     const inWin = S.win.has(b.id);
     const dropped = inWin && S.drop.has(b.id);
-    let col = '#1b2029';
-    if (isHook) col = '#ff8a3d';
-    else if (isEnd) col = '#b47aff';
-    else if (inWin) col = dropped ? '#2b3240' : '#3f7df0';
+    let col = T.track;
+    if (isHook) col = T.hook;
+    else if (isEnd) col = T.end;
+    else if (inWin) col = dropped ? T.drop : T.brand;
     ctx.fillStyle = col;
     rrect(x0, bTop, w, bH, Math.min(4, w / 2));
     ctx.fill();
     if (dropped) {
-      ctx.strokeStyle = '#4a5468'; ctx.lineWidth = 1;
+      ctx.strokeStyle = T.line3; ctx.lineWidth = 1;
       rrect(x0 + .5, bTop + .5, Math.max(1, w - 1), bH - 1, 3); ctx.stroke();
     }
-    if (isHook) { ctx.fillStyle = 'rgba(255,255,255,.22)'; rrect(x0, bTop, w, 4, 2); ctx.fill(); }
-    if (isEnd) { ctx.fillStyle = 'rgba(255,255,255,.22)'; rrect(x0, bTop + bH - 4, w, 4, 2); ctx.fill(); }
+    if (isHook) { ctx.fillStyle = T.halo; ctx.globalAlpha = .28; rrect(x0, bTop, w, 4, 2); ctx.fill(); ctx.globalAlpha = 1; }
+    if (isEnd) { ctx.fillStyle = T.halo; ctx.globalAlpha = .28; rrect(x0, bTop + bH - 4, w, 4, 2); ctx.fill(); ctx.globalAlpha = 1; }
     if (b.id === S.hover) {
-      ctx.strokeStyle = '#cfe0ff'; ctx.lineWidth = 1.5;
+      ctx.strokeStyle = T.brand; ctx.lineWidth = 1.5;
       rrect(x0 - .5, bTop - .5, w + 1, bH + 1, 5); ctx.stroke();
     }
   }
 
   // 刻度
   const step = niceStep(span, W);
-  ctx.strokeStyle = '#2b3342'; ctx.fillStyle = '#5b6579'; ctx.font = '10px system-ui';
+  ctx.strokeStyle = T.line2; ctx.fillStyle = T.dim; ctx.font = '10px system-ui';
   ctx.textAlign = 'center';
   const t0 = Math.floor(S.view.t0 / step) * step;
   for (let t = t0; t <= S.view.t1 + step; t += step) {
@@ -2157,20 +2188,20 @@ function draw() {
   // 保留段缩略条
   if (S.plan) {
     const y = H - 6;
-    ctx.fillStyle = '#1d2431'; ctx.fillRect(0, y - 4, W, 3);
+    ctx.fillStyle = T.track; ctx.fillRect(0, y - 4, W, 3);
     for (const s of S.plan.segments) {
       if (!s.keep) continue;
       const x0 = xOf(s.g0), x1 = xOf(s.g1);
-      ctx.fillStyle = s.kind === 'hook' ? '#ff8a3d' : (s.kind === 'end_hook' ? '#b47aff' : '#4c8dff');
+      ctx.fillStyle = s.kind === 'hook' ? T.hook : (s.kind === 'end_hook' ? T.end : T.brand);
       ctx.fillRect(x0, y - 4, Math.max(1.5, x1 - x0), 3);
     }
   }
   // 原片播放头
   if (S.playhead != null && S.playhead >= S.view.t0 && S.playhead <= S.view.t1) {
     const x = xOf(S.playhead);
-    ctx.strokeStyle = '#ff5f4d'; ctx.lineWidth = 1.5;
+    ctx.strokeStyle = T.playhead; ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
-    ctx.fillStyle = '#ff5f4d';
+    ctx.fillStyle = T.playhead;
     ctx.beginPath(); ctx.moveTo(x - 4, 0); ctx.lineTo(x + 4, 0); ctx.lineTo(x, 6); ctx.closePath(); ctx.fill();
   }
   drawMarks();
@@ -2184,6 +2215,7 @@ function mxOf(t) { return t / Math.max(0.001, S.total) * MW; }
 function drawMarks() {
   mkx.clearRect(0, 0, MW, MH);
   if (!S.ready || !S.total) return;
+  const T = theme();
 
   // 集分格背景
   const epW = MW / Math.max(1, S.eps.length);
@@ -2191,9 +2223,9 @@ function drawMarks() {
   S.eps.forEach((e, i) => {
     const x0 = mxOf(e.offset), x1 = mxOf(e.offset + e.dur);
     if (x1 < 0 || x0 > MW) return;
-    mkx.fillStyle = i % 2 ? '#10141c' : '#131824';
+    mkx.fillStyle = i % 2 ? T.epA : T.epB;
     mkx.fillRect(x0, 0, Math.max(0.5, x1 - x0), MH);
-    mkx.strokeStyle = '#1f2735'; mkx.lineWidth = 1;
+    mkx.strokeStyle = T.line; mkx.lineWidth = 1;
     mkx.beginPath(); mkx.moveTo(Math.round(x0) + .5, 0); mkx.lineTo(Math.round(x0) + .5, MH); mkx.stroke();
   });
   // 集编号单独一遍画，否则后一集的底色会把溢出的文字盖掉
@@ -2204,14 +2236,14 @@ function drawMarks() {
     if (x1 < 0 || x0 > MW || x1 - x0 < 8) return;
     const txt = '第' + e.idx + '集';
     const tw = mkx.measureText(txt).width;
-    mkx.fillStyle = '#4a5468';
+    mkx.fillStyle = T.dim;
     mkx.fillText(txt, Math.max(2, Math.min(x0 + 3, MW - tw - 3)), MH - 3);
   });
 
   // 成片覆盖范围（淡蓝底）
   if (S.plan && S.plan.from && S.plan.to) {
     const a = mxOf(S.plan.from.g0), b = mxOf(S.plan.to.g1);
-    mkx.fillStyle = 'rgba(76,141,255,.12)';
+    mkx.fillStyle = T.brandWash;
     mkx.fillRect(a, 0, Math.max(2, b - a), MH);
   }
 
@@ -2223,36 +2255,36 @@ function drawMarks() {
     const on = autoG != null
       ? Math.abs(autoG - e2.g1) < 0.25
       : (S.endhook && S.endMode === 'point' && Math.abs(S.endhook.g1 - e2.g1) < 0.25);
-    mkx.fillStyle = on ? '#c9a4ff' : 'rgba(180,122,255,.72)';
+    mkx.fillStyle = on ? T.endInk : T.end;
     mkx.fillRect(x - 1.5, 5, 3, 8);
-    if (on) { mkx.strokeStyle = '#e6d6ff'; mkx.strokeRect(x - 2.5, 4, 5, 10); }
+    if (on) { mkx.strokeStyle = T.endInk; mkx.strokeRect(x - 2.5, 4, 5, 10); }
   });
 
-  // 下排：开头钩子候选（金）
+  // 下排：开头钩子候选（橙）
   const hk = (S.plan && S.plan.hook) || S.hook;
   hookAll().forEach((h) => {
     const x0 = mxOf(h.g0), x1 = Math.max(x0 + 2.5, mxOf(h.g1));
     const w = Math.max(2.5, x1 - x0);
     const n = S.batch[hkId(h)];
     const on = hk && Math.abs(hk.g0 - h.g0) < 0.15;
-    mkx.fillStyle = on ? '#ffa668' : 'rgba(255,138,61,.78)';
+    mkx.fillStyle = on ? T.hook2 : T.hook;
     mkx.fillRect(x0, 22, w, 9);
-    if (on) { mkx.strokeStyle = '#ffe0c4'; mkx.strokeRect(x0 + .5, 22.5, w - 1, 8); }
-    else if (n) { mkx.strokeStyle = '#e8b754'; mkx.strokeRect(x0 + .5, 22.5, w - 1, 8); }
+    if (on) { mkx.strokeStyle = T.hookInk; mkx.strokeRect(x0 + .5, 22.5, w - 1, 8); }
+    else if (n) { mkx.strokeStyle = T.hookInk; mkx.strokeRect(x0 + .5, 22.5, w - 1, 8); }
   });
 
-  // 主时间轴当前窗口（蓝框）
+  // 主时间轴当前窗口（强调色框）
   const vx0 = mxOf(S.view.t0), vx1 = Math.max(vx0 + 3, mxOf(S.view.t1));
-  mkx.fillStyle = 'rgba(122,168,255,.07)';
+  mkx.fillStyle = T.brandWash;
   mkx.fillRect(vx0, 0, vx1 - vx0, MH);
-  mkx.strokeStyle = 'rgba(122,168,255,.85)'; mkx.lineWidth = 1;
+  mkx.strokeStyle = T.brand; mkx.lineWidth = 1;
   mkx.strokeRect(vx0 + .5, .5, vx1 - vx0 - 1, MH - 1);
 
   // 原片播放头（全剧位置）
   if (S.playhead != null) {
     const px = mxOf(S.playhead);
     if (px >= 0 && px <= MW) {
-      mkx.strokeStyle = '#ff5f4d'; mkx.lineWidth = 1.5;
+      mkx.strokeStyle = T.playhead; mkx.lineWidth = 1.5;
       mkx.beginPath(); mkx.moveTo(px, 0); mkx.lineTo(px, MH); mkx.stroke();
     }
   }
@@ -2287,14 +2319,14 @@ function showMarkTip(m, x, y) {
       '<div class="tt">第 ' + it.ep + ' 集 · ' + fmt(it.g0) + '–' + fmt(it.g1) +
         ' · ' + (it.dur || 0).toFixed(1) + 's<span class="th">' + esc(it.kind || '剧情节点') + '</span></div>' +
       '<div>' + esc(String(it.text || '').slice(0, 80)) + '</div>' +
-      '<div class="tt" style="margin-top:2px;color:#ffb27a">点击设为开头钩子' +
+      '<div class="tt" style="margin-top:2px;color:var(--overlay-accent)">点击设为开头钩子' +
         (n ? ' · 批量 ' + n + ' 条' : '') + '</div>';
   } else {
     box.innerHTML =
       '<div class="tt">第 ' + it.ep + ' 集 · ' + fmt(it.g1) +
-        '<span class="th" style="color:#c9a4ff">结尾候选</span></div>' +
+        '<span class="th" style="color:var(--overlay-accent)">结尾候选</span></div>' +
       '<div>' + esc(String(it.text || '').slice(-70)) + '</div>' +
-      '<div class="tt" style="margin-top:2px;color:#c9a4ff">' +
+      '<div class="tt" style="margin-top:2px;color:var(--overlay-accent)">' +
         esc(it.note || '点击设为结尾（再点一次取消）') + '</div>';
   }
   box.classList.add('on');
@@ -2582,7 +2614,7 @@ function showTip(id, x, y) {
     '<div class="tt">第 ' + b.ep + ' 集 · ' + fmt(b.start) + ' · ' + b.dur.toFixed(1) + 's' +
       '<span class="th">' + st + '</span></div>' +
     '<div>' + esc(b.text.slice(0, 90)) + '</div>' +
-    (b.hits && b.hits.length ? '<div class="tt" style="margin-top:3px;color:#ffb27a">' + b.hits.join(' / ') + '</div>' : '');
+    (b.hits && b.hits.length ? '<div class="tt" style="margin-top:3px;color:var(--overlay-accent)">' + b.hits.join(' / ') + '</div>' : '');
   box.classList.add('on');
   const bw = box.offsetWidth, bh = box.offsetHeight;
   box.style.left = Math.max(4, Math.min(W - bw - 4, x + 12)) + 'px';

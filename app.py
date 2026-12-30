@@ -273,12 +273,57 @@ async def _asset_no_cache(request, call_next):
     return resp
 
 
+def _sys_accent_css() -> str:
+    """读取 Windows 系统强调色，生成前端主题色覆盖；失败回退 Windows 11 蓝 #0078D4。"""
+    c = (0, 120, 212)
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                            r"Software\Microsoft\Windows\DWM") as k:
+            val, _ = winreg.QueryValueEx(k, "AccentColor")
+        if isinstance(val, int) and (val & 0xFFFFFF):
+            # Windows 以 ABGR 存放：0xFFD47800 -> RGB(0x00, 0x78, 0xD4)
+            c = (val & 0xFF, (val >> 8) & 0xFF, (val >> 16) & 0xFF)
+    except Exception:  # noqa: BLE001 非 Windows 或注册表不可读时保持默认
+        pass
+
+    def mix(t: tuple, target: tuple, k: float) -> tuple:
+        return tuple(round(x * (1 - k) + y * k) for x, y in zip(t, target))
+
+    def hx(t: tuple) -> str:
+        return "#%02x%02x%02x" % t
+
+    def lum(t: tuple) -> float:
+        def f(x: float) -> float:
+            x /= 255.0
+            return x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4
+        return 0.2126 * f(t[0]) + 0.7152 * f(t[1]) + 0.0722 * f(t[2])
+
+    # 文本用强调色需对白底达到 4.5:1，过亮则向黑逐级混合
+    txt = c
+    for _ in range(10):
+        if (lum(txt) + 0.05) / 0.05 >= 4.5:
+            break
+        txt = mix(txt, (0, 0, 0), 0.10)
+    return (
+        '<style id="sysAccent">:root{'
+        f"--accent:{hx(c)};--accent-hover:{hx(mix(c, (0, 0, 0), 0.12))};"
+        f"--accent-text:{hx(txt)};--accent-soft:{hx(mix(c, (255, 255, 255), 0.90))};"
+        f"--accent-line:{hx(mix(c, (255, 255, 255), 0.72))};"
+        f"--accent-ring:rgba({c[0]},{c[1]},{c[2]},.18);"
+        f"--accent-shadow:rgba({c[0]},{c[1]},{c[2]},.28);"
+        f"--brand-wash:rgba({c[0]},{c[1]},{c[2]},.10);"
+        "}</style>"
+    )
+
+
 @app.get("/", response_class=HTMLResponse)
 def index():
     html = (WEB / "index.html").read_text(encoding="utf-8")
     v = _asset_ver()
     for n in ("core.js", "app.js", "style.css"):
         html = html.replace(f'/assets/{n}"', f'/assets/{n}?v={v}"')
+    html = html.replace("</head>", _sys_accent_css() + "\n</head>", 1)
     return HTMLResponse(html, headers={"Cache-Control": "no-store, must-revalidate"})
 
 

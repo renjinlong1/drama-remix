@@ -1,0 +1,111 @@
+{
+  "checks": [
+    {
+      "name": "CSS 变量全部有定义",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "浅色默认 :root 与深色媒体查询并存",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "语义令牌 --bg 存在",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "语义令牌 --panel 存在",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "语义令牌 --line 存在",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "语义令牌 --text 存在",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "语义令牌 --brand 存在",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "语义令牌 --hook 存在",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "语义令牌 --end 存在",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "语义令牌 --ok 存在",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "语义令牌 --warn 存在",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "语义令牌 --err 存在",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "语义令牌 --overlay-chip 存在",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "语义令牌 --overlay-ink 存在",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "样式规则无暗色硬编码残留",
+      "ok": true,
+      "detail": "['#000', '#05070a']"
+    },
+    {
+      "name": "canvas 通过 theme() 读取 CSS 变量",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "canvas 绘制无旧暗色字面量",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "系统强调色由后端注入",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "品牌图标跟随主题变量",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "强调色注入产出 CSS 变量",
+      "ok": true,
+      "detail": "<style id=\"sysAccent\">:root{--accent:#0078d4;--accent-hover:#006abb;--accent-text:#0078d4;--accent-soft:#e6f2fb;--accent-line:#b8d9f3;--accent-ring:rgba(0,120,2"
+    },
+    {
+      "name": "强调色文字对白底达到 4.5:1",
+      "ok": true,
+      "detail": "4.64"
+    }
+  ],
+  "passed": 21,
+  "total": 21
+}

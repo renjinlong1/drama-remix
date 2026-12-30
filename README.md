@@ -60,6 +60,7 @@ runtime\python.exe tests\test_api_http.py
 runtime\python.exe tests\test_hooksem_endpoint.py
 runtime\python.exe tests\test_hook_p2p3.py
 runtime\python.exe tests\test_hook_lex.py
+runtime\python.exe tests\test_ui_theme.py
 runtime\python.exe tests\bench_hooksem_live.py --self-check
 runtime\python.exe tests\bench_hook_p2p3.py
 runtime\python.exe tests\eval\hook_gate.py
